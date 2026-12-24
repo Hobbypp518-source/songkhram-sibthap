@@ -6,10 +6,16 @@
 <meta name="claude:search" content="เกมวางแผนการรบ RTS ภาษาไทยแบบ 3 มิติบนทวีปโลกเปิดขนาด 6 กิโลเมตร สิบชาติรบกันพร้อมกันด้วยรถถัง เครื่องบิน เรือรบ และทหารราบรุ่นปัจจุบัน สร้างฐาน ผลิตกองทัพ ยึดเมืองและบ่อน้ำมัน ทำสัญญาพันธมิตร ใช้พลังสนับสนุน หรือขับรถถังเองจากมุมมองหลังตัวรถ เล่นได้ทั้งเมาส์ คีย์บอร์ด และหน้าจอสัมผัส">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0d100c">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="สิบทัพ">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<link rel="icon" href="img/icon-192.png">
+<link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="style.css">
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js"}}</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
 </head>
 <body>
 <canvas id="view"></canvas>
@@ -43,11 +49,13 @@
     <button id="watch" class="alt" disabled>ชม AI รบกัน</button>
     <button id="opt" class="alt" disabled>ตั้งค่า</button>
     <button id="how" class="alt" disabled>วิธีเล่น</button>
+    <button id="off" class="off" hidden></button>
   </footer>
 </main>
 
 <div id="load" hidden><div><b id="ltx">กำลังโหลด</b><i><u id="lbar"></u></i><p id="ltip"></p></div></div>
 <div id="modal" hidden></div>
 <script type="module" src="js/main.js"></script>
+<script type="module" src="js/offline.js"></script>
 </body>
 </html>

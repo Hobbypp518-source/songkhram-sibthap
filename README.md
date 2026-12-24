@@ -10,7 +10,17 @@
 python3 -m http.server 8000
 ```
 
-แล้วเข้า http://localhost:8000 (ต้องต่ออินเทอร์เน็ต เพราะโหลด three.js จาก jsDelivr)
+แล้วเข้า http://localhost:8000
+
+## เล่นออฟไลน์
+
+เปิดเว็บครั้งแรกเกมจะเก็บทุกไฟล์ลงเครื่องผ่าน `sw.js` เมื่อหน้าเมนูขึ้นว่าเก็บครบแล้ว เปิดเล่นได้โดยไม่ใช้เน็ต
+
+แก้ไฟล์ไหนก็ตาม ต้องสร้างรายการไฟล์ใหม่ก่อน push ไม่งั้นคนที่เคยเปิดเกมแล้วจะยังเห็นของเก่า:
+
+```bash
+node tools/build-sw.mjs
+```
 
 ตัวเลือกใน URL: `?q=low|mid|high|ultra` คุณภาพภาพ, `?dbg` เปิด `window.__g` ไว้ตรวจสอบ
 
@@ -23,6 +33,8 @@ python3 -m http.server 8000
 
 ## ที่มาของวัสดุ
 
+- three.js 0.186.1 ใน `lib/` (MIT)
+- ฟอนต์ใน `fonts/`: Chakra Petch และ IBM Plex Sans Thai (OFL)
 - พื้นผิว: Poly Haven (CC0)
 - กิ่งสนและใบไม้ใน `tex/leaf.webp`: ez-tree (MIT ดู `tex/LICENSE-ez-tree.txt`)
 - ดนตรีวนในสนามรบ: เสียงเครื่องดนตรีจาก VSCO 2 CE (CC0)
