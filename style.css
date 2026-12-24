@@ -213,3 +213,5 @@ button:focus-visible{outline:2px solid var(--c);outline-offset:2px}
 #hud:not(.mob) #bmore,#hud:not(.mob) #mg{display:none!important}
 
 #sel .qu b{position:absolute;right:3px;bottom:5px;font:700 15px "Chakra Petch",sans-serif;text-shadow:0 0 4px #000,0 1px 2px #000}
+
+.mob #bf .fsl{display:none}#hud:not(.mob) #bf{width:auto;padding:0 12px;display:flex;align-items:center;gap:7px;font:600 14px "Chakra Petch","IBM Plex Sans Thai",sans-serif;white-space:nowrap}@media (max-width:1180px){#hud:not(.mob) #bf .fsl{display:none}}
