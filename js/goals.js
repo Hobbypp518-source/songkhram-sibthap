@@ -21,7 +21,7 @@ export class Goals {
       { n: 'ทำลายกองบัญชาการข้าศึก', d: 'ชาติที่เสียกองบัญชาการและไม่มีฐานหน้าจะพ่ายแพ้ทันที', ok: () => s.F.some(E => E.i < NF && !E.alive), r: 4000, cp: 4 },
       { n: 'ชนะสงคราม', d: s.opt.dom ? 'กำจัดศัตรูทุกชาติ หรือครองพื้นที่เกิน 60% ของทวีปนาน 3 นาที' : 'กำจัดศัตรูทุกชาติ', ok: () => false, pg: () => `${Math.round(F.fr.reduce((a, f) => a + s.F[f].sectV, 0) / (s.sectTot || 1) * 100)}%` },
     ]; while (this.i < this.L.length - 1 && this.L[this.i].ok()) this.i++;
-    const g = hud.$('goals'); g.onclick = () => { const q = this.side && this.side.at || this.L[this.i].at; if (q) G.input.goto(q.x, q.z); else if (this.i === 1 || this.i === 2 || this.i > 3) hud.sideOpen(true); }; this.key = '';
+    const g = hud.$('goals'); g.onclick = () => { if (hud.mob && !g.classList.contains('open')) { g.classList.add('open'); clearTimeout(this.ct); this.ct = setTimeout(() => g.classList.remove('open'), 7000); return; } g.classList.remove('open'); const q = this.side && this.side.at || this.L[this.i].at; if (q) G.input.goto(q.x, q.z); else if (this.i === 1 || this.i === 2 || this.i > 3) hud.sideOpen(true); }; this.key = '';
   }
   save() { return { i: this.i }; }
   pay(q) { const F = this.F; F.money += q.r || 0; F.oil += q.oil || 0; F.cp = Math.min(20, F.cp + (q.cp || 0)); return [q.r ? '$' + fmt(q.r) : '', q.oil ? `น้ำมัน ${q.oil}` : '', q.cp ? `แต้มบัญชาการ ${q.cp}` : ''].filter(Boolean).join(' + '); }
