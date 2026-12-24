@@ -58,7 +58,7 @@ export class Sim {
   }
 
   newFaction(i) {
-    const D = nation(i), F = { i, D, alive: i < NF, human: i === this.opt.human, money: 5000 * this.opt.rich, oil: 500 * this.opt.rich, make: 0, use: 0, pw: 1, pop: 0, popMax: 60, cp: 2, cpx: 0, tech: new Set(), S: null, B: null, blds: [], n: {}, bn: {}, tier: 1, inc: 0, oinc: 0, cd: {}, fr: [i], att: new Float32Array(NF + 1), stat: { kill: 0, loss: 0, bk: 0, bl: 0, cap: 0, earn: 0, made: 0, val: 0 }, sectN: 0, sectV: 0, hq: null, ai: null, prop: {}, hot: null, name: D.n, boost: 1 };
+    const D = nation(i), F = { i, D, alive: i < NF, human: i === this.opt.human, money: 5000 * this.opt.rich, oil: 700 * this.opt.rich, make: 0, use: 0, pw: 1, pop: 0, popMax: 60, cp: 2, cpx: 0, tech: new Set(), S: null, B: null, blds: [], n: {}, bn: {}, tier: 1, inc: 0, oinc: 0, cd: {}, fr: [i], att: new Float32Array(NF + 1), stat: { kill: 0, loss: 0, bk: 0, bl: 0, cap: 0, earn: 0, made: 0, val: 0 }, sectN: 0, sectV: 0, hq: null, ai: null, prop: {}, hot: null, name: D.n, boost: 1 };
     this.stats(F); return F;
   }
 
@@ -298,7 +298,8 @@ export class Sim {
   econ() {
     for (let i = 0; i < NF; i++) {
       const F = this.F[i]; if (!F.alive) continue; this.recount(F);
-      let m = 13, o = 1, cp = .02, val = 0; for (const s of this.sect) if (s.own === i) { m += s.D.inc * (s.type === 'town' || s.type === 'metro' ? F.townK : 1); o += s.D.oil; cp += s.D.cp ? .02 : .0015; }
+      let m = 13, o = 1.8, cp = .02, val = 0; for (const s of this.sect) if (s.own === i) { m += s.D.inc * (s.type === 'town' || s.type === 'metro' ? F.townK : 1); o += s.D.oil; cp += s.D.cp ? .02 : .0015; }
+      for (const b of F.blds) if ((b.S.incp || b.S.oilp) && b.prog >= 1 && !(b.tEmp > this.t)) { m += (b.S.incp || 0) * F.pw; o += (b.S.oilp || 0) * F.pw; }
       const k = F.incK * F.boost; m *= k; o *= k; F.money += m; F.oil += o; F.inc = lerp(F.inc || m, m + (F.haul || 0), .08); F.haul = 0; F.oinc = o; F.stat.earn += m;
       F.cp = Math.min(20, F.cp + cp * F.cpK);
     }
@@ -496,7 +497,10 @@ export class Sim {
         const t = o.t; if (!t || t.hp <= 0 || t.dead || !this.canEnter(u, t)) { this.done(u); break; } const R = t.R || hyp(t.w, t.d) / 2; if (hyp(u.x - t.x, u.z - t.z) < R + 13) { this.enter(u, t); break; } if (now > u.chT) { u.chT = now + 3; this.go(u, t.x, t.z); } break;
       }
       case 'repair': if (!u.rt) this.done(u); break;
-      case 'move': case 'retreat': case 'unload': case 'deploy': if (S.mv < 3 && !u.path && !u.pend && this.nav.cur !== u.wp && !this.nav.q.includes(u.wp)) { if (hyp(u.x - u.gx, u.z - u.gz) < 14 || u.nop > 2) this.done(u); else this.go(u, u.gx, u.gz); } break;
+      case 'move': if (S.mv < 3 && S.cat !== 'sup' && u.stance < 2) {           // under way to somewhere: answer foes ahead, but keep going when leaving them behind
+        if (main && !main.isB || main && main.S.def && !main.S.wall) { const ax = u.gx - u.x, az = u.gz - u.z, bx = main.x - u.x, bz = main.z - u.z, l = hyp(ax, az) * hyp(bx, bz) || 1; if ((ax * bx + az * bz) / l > -.2 || hyp(ax, az) < 40) { u.halt = 1; break; } } u.halt = 0; }
+      // falls through
+      case 'retreat': case 'unload': case 'deploy': if (S.mv < 3 && !u.path && !u.pend && this.nav.cur !== u.wp && !this.nav.q.includes(u.wp)) { if (hyp(u.x - u.gx, u.z - u.gz) < 14 || u.nop > 2) this.done(u); else this.go(u, u.gx, u.gz); } break;
     }
     // notice when a mover makes no headway
     if (u.path && !u.halt) { const m = hyp(u.x - u.lx, u.z - u.lz); if (m < S.spd * .1) { if (++u.stuck > 5) { u.stuck = 0; const d = hyp(u.x - u.gx, u.z - u.gz); if (d < 34 || ++u.rep > 5) { u.rep = 0; u.path = null; if (o.k !== 'attack') this.done(u); } else this.go(u, u.gx, u.gz); } } else { u.stuck = 0; if (m > S.spd * .3) u.rep = 0; } } u.lx = u.x; u.lz = u.z;
@@ -549,8 +553,10 @@ export class Sim {
       if (d < (last ? (m === 2 ? 10 : 3) : u.r + (m === 2 ? 16 : 4.5))) { if (last) { u.path = null; if (u.ch) u.chT = 0; else if (u.o.k !== 'attack' && u.o.k !== 'guard' && u.o.k !== 'load' && u.o.k !== 'enter' && u.o.k !== 'harv' && u.o.k !== 'idle' && u.o.k !== 'repair') this.done(u); } else u.pi++; } else want = 1;
     }
     const c = w.cell(u.x, u.z), fl = w.flag[c]; let sp = S.spd; if (u.gs && u.gs < sp) sp = u.gs;
-    if (m === 1) { if (fl & F_ROAD) sp *= 1.18; else if (fl & F_WOOD) sp *= .5; } else if (m === 0) { if (fl & F_WOOD) sp *= .85; if (u.sup > .55) sp *= .4; if (u.o.k === 'retreat') sp *= 1.25; }
+    if (m === 1) { if (fl & F_ROAD) sp *= 1.3; else if (fl & F_WOOD) sp *= .5; } else if (m === 0) { if (fl & F_WOOD) sp *= .85; if (u.sup > .55) sp *= .4; if (u.o.k === 'retreat') sp *= 1.25; }
     if (u.hp < u.max * .3 && m) sp *= .72; if (u.tBlitz > now) sp *= 1.45;
+    // far from any fighting everybody hurries; the pace drops again as soon as shots fall or a foe is near
+    if (want && !u.foe && now - u.hitT > 6 && now - u.fireT > 6 && (n0(u) > 60)) sp *= m === 0 ? 1.6 : m === 1 ? 1.4 : 1.25;
     let fx = 0, fz = 0;
     if (m === 0) {                                                                                       // squads turn on the spot
       const v = want ? sp : 0; u.v = toward(u.v, v, 22 * dt); if (want) { u.yaw = turnTo(u.yaw, Math.atan2(tx, tz), 7 * dt); fx = tx / d * u.v; fz = tz / d * u.v; } else if (u.tg && !u.tg.spot) u.yaw = turnTo(u.yaw, Math.atan2(u.tg.x - u.x, u.tg.z - u.z), 5 * dt);
@@ -648,7 +654,7 @@ export class Sim {
     if (e.dead) return; const S = e.S, now = this.t; let k = dt ? DM[dt][e.st === 'park' ? 'light' : S.arm] : 1; if (!k) return;
     if (S.arm === 'heavy' && sx !== undefined && dt !== 'he') { const a = Math.abs(angd(e.yaw, Math.atan2(sx - e.x, sz - e.z))); k *= a < .9 ? .85 : a < 2.2 ? 1.12 : 1.55; }
     if (S.cat === 'inf') { if (e.garr) { const b = e.garr; if (b.isB) this.hurt(b, v * .7, dt, src, sx, sz, f); else this.hurtCiv(b, v * k * .8, src); if (e.dead) return; k *= .34; } else { if (e.wood) k *= .68; if (e.dig) k *= 1 - .32 * e.dig; if (e.sup > .55) k *= .82; } }
-    if (e.tAegis > now) k *= .25; if (e.rank) k *= 1 - e.rank * .05; v *= k; e.hp -= v; const was = e.hitT; e.hitT = now; if (src && src !== e) { e.hitBy = src; if (src.xp !== undefined) this.gain(src, v / e.max * S.cost * .5); }
+    if (e.f === this.opt.human && f !== e.f) k /= DIFF[this.opt.diff].hum || 1; if (e.tAegis > now) k *= .25; if (e.rank) k *= 1 - e.rank * .05; v *= k; e.hp -= v; const was = e.hitT; e.hitT = now; if (src && src !== e) { e.hitBy = src; if (src.xp !== undefined) this.gain(src, v / e.max * S.cost * .5); }
     if (f >= 0 && f < NF && e.f < NF) { if (this.hos(e.f, f)) { this.angry(e.f, f, v / 900); const F = this.F[e.f]; if (F.ai && (e.isB || S.cat === 'sup')) F.ai.alarm(e, f); if (e.f === this.opt.human && now - was > 12 && (e.isB || S.cat === 'sup')) this.warn(e, f); } }
     if (e.hp <= 0) this.kill(e, src, f);
   }
@@ -708,6 +714,7 @@ export class Sim {
   }
   reveal(f, x, z, r) { const n = this.near(x, z, r, this.Q3); for (let i = 0; i < n; i++) if (this.hos(f, this.Q3[i].f)) this.see(this.Q3[i], f); const m = this.nearB(x, z, r, this.Q2), k = this.mask(f); for (let i = 0; i < m; i++) this.Q2[i].known |= k; }
 }
+const n0 = u => hyp(u.gx - u.x, u.gz - u.z);
 const now0 = (s, u) => { if (!u.idT) u.idT = s.t; const d = s.t - u.idT; if (d > 1.5) u.idT = 0; return d; };
 Object.assign(Sim.prototype, airMixin, powerMixin, saveMixin);
 export { Gun, Unit, Bld };
