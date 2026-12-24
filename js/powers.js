@@ -12,9 +12,12 @@ const W = {
   nuke: { id: 'pnuke', k: 'msl', dt: 'he', spl: 190, sup: 1, sz: 5, v: 200, n: 1, rng: 9999, art: 1 },
 };
 
+/* dome shots needed for each weapon */
+const ICOST = { pshell: 1, pbomb: 1, pcruise: 3, pisk: 5, pswarm: 1, pnuke: 25 };
+
 export const powerMixin = {
   powerDef(F, id) { const P = POWERS[id]; if (id !== 'uniq') return P; const u = UNIQ[F.D.up]; return { ...P, n: u.n, d: u.d, r: u.r, all: u.all }; },
-  powerWhy(f, id) { const F = this.F[f], P = POWERS[id]; if ((F.cd[id] || 0) > this.t) return 'กำลังชาร์จ'; if (F.cp < P.cp) return 'แต้มบัญชาการไม่พอ'; return ''; },
+  powerWhy(f, id) { const F = this.F[f], P = POWERS[id]; if (this.trOn && id !== 'drop' && id !== 'fix') return 'ใช้ไม่ได้ระหว่างพักรบ'; if ((F.cd[id] || 0) > this.t) return 'กำลังชาร์จ'; if (F.cp < P.cp) return 'แต้มบัญชาการไม่พอ'; return ''; },
   usePower(f, id, x, z, ang = 0) {
     const why = this.powerWhy(f, id); if (why) return why; const F = this.F[f], P = POWERS[id], now = this.t; F.cp -= P.cp; F.cd[id] = now + P.cd * F.cdK;
     const key = id === 'uniq' ? F.D.up : id, b = F.hq && !F.hq.dead ? F.hq : F.base, R = this.powerDef(F, id).r, rnd = Math.random;
@@ -48,8 +51,14 @@ export const powerMixin = {
   closeTo(f, x, z, r) { for (const b of this.F[f].blds) if (hyp(b.x - x, b.z - z) < r) return true; const n = this.near(x, z, r * .6, this.Q3); for (let i = 0; i < n; i++) if (this.Q3[i].f === f) return true; return false; },
 
   launch(b, x, z) {
-    if (!b.S.silo || b.charge < b.S.silo || b.dead) return 'ยังชาร์จไม่เสร็จ'; b.charge = 0; const T = 15;
+    if (this.trOn) return 'ยิงไม่ได้ระหว่างพักรบ'; if (!b.S.silo || b.charge < b.S.silo || b.dead) return 'ยังชาร์จไม่เสร็จ'; b.charge = 0; const T = 15;
     this.fall('nuke', b.f, 5200, x, z, b.x, b.z, b.y + 8, T, true); this.ev.push({ e: 'nukeup', b, x, z, T }); this.say(-1, 'nuke', nation(b.f).n + ' ยิงขีปนาวุธนิวเคลียร์แล้ว', { x, z }, b.f); for (let i = 0; i < NF; i++) if (i !== b.f) this.angry(i, b.f, 14); return '';
+  },
+  /** a defence dome of the other side spends shots to stop a weapon called in by a commander */
+  cover(f, x, z, cost) { for (const b of this.blds) if (b.S.dome && !b.dead && b.prog >= 1 && !(b.tEmp > this.t) && b.charge >= cost && this.hos(b.f, f) && hyp(b.x - x, b.z - z) < b.S.dome) { b.charge -= cost; b.fireT = this.t; if (b.f === this.opt.human && this.t - (this.icT || -99) > 12) { this.icT = this.t; this.say(b.f, 'icept', 'โดมกำลังสกัดอาวุธของ' + nation(f).n, b, f); } return b; } return null; },
+  icept(p) {
+    const b = this.cover(p.f, p.x1, p.z1, ICOST[p.w.id] || 1); if (!b) return false; const q = p.t / p.T; let y = p.y0 + (p.y1 - p.y0) * q; if (p.k === 'arc') y += .96 * p.d * q * (1 - q); else if (p.k === 'bomb') y = p.y0 * (1 - q * q) + p.y1 * q * q; else y += 4 * (p.w.dr ? 40 : Math.min(620, p.d * .3 + 60)) * q * (1 - q);
+    this.ev.push({ e: 'icept', b, x: p.x0 + (p.x1 - p.x0) * q, y, z: p.z0 + (p.z1 - p.z0) * q, sz: p.w.sz }); return true;
   },
   /** something that falls on a point without a shooter */
   fall(wn, f, dmg, x, z, x0, z0, y0, T, quiet) {
@@ -62,7 +71,7 @@ export const powerMixin = {
     for (const e of go) {
       if (e.k === 'sh') this.fall(e.w, e.f, e.dmg, e.x, e.z, e.x0, e.z0, e.y0, e.T);
       else if (e.k === 'para') { const u = this.spawn(e.T, e.f, e.x, e.z, Math.random() * TAU); u.drop = 5.4; u.y = u.py = this.world.g(e.x, e.z) + 5.4 * 9; u.hx = e.x; u.hz = e.z; if (this.F[e.f].ai) this.F[e.f].ai.born(u); this.ev.push({ e: 'chute', u }); }
-      else if (e.k === 'emp') { const m = this.near(e.x, e.z, e.r, this.Q3); for (let i = 0; i < m; i++) { const u = this.Q3[i]; if (this.hos(u.f, e.f) && u.S.cat !== 'inf') u.tEmp = now + 16; } const q = this.nearB(e.x, e.z, e.r, this.Q2); for (let i = 0; i < q; i++) if (this.hos(this.Q2[i].f, e.f)) this.Q2[i].tEmp = now + 16; this.ev.push({ e: 'emp', x: e.x, z: e.z, r: e.r }); }
+      else if (e.k === 'emp') { const c = this.cover(e.f, e.x, e.z, 8); if (c) { this.ev.push({ e: 'icept', b: c, x: e.x, y: this.world.g(e.x, e.z) + 55, z: e.z, sz: 2 }); continue; } const m = this.near(e.x, e.z, e.r, this.Q3); for (let i = 0; i < m; i++) { const u = this.Q3[i]; if (this.hos(u.f, e.f) && u.S.cat !== 'inf') u.tEmp = now + 16; } const q = this.nearB(e.x, e.z, e.r, this.Q2); for (let i = 0; i < q; i++) if (this.hos(this.Q2[i].f, e.f)) this.Q2[i].tEmp = now + 16; this.ev.push({ e: 'emp', x: e.x, z: e.z, r: e.r }); }
       else if (e.k === 'swarm') { const m = this.near(e.x, e.z, e.r, this.Q3), C = this.Q3.slice(0, m).filter(u => this.hos(e.f, u.f) && u.S.mv !== 4); let t = C.length ? C[Math.random() * C.length | 0] : null; if (!t) { const q = this.nearB(e.x, e.z, e.r, this.Q2), B = this.Q2.slice(0, q).filter(u => this.hos(e.f, u.f)); t = B.length ? B[Math.random() * B.length | 0] : null; } const x = t ? t.x : e.x + (Math.random() - .5) * e.r, z = t ? t.z : e.z + (Math.random() - .5) * e.r, d = hyp(x - e.x0, z - e.z0), p = this.fall('swarm', e.f, 170, x, z, e.x0, e.z0, undefined, Math.min(14, 3 + d / 150)); p.tgt = t; }
       else if (e.k === 'boomb') { if (!e.b.dead) { this.ev.push({ e: 'bdie', b: e.b, src: null }); this.unbuild(e.b); } }
       else if (e.k === 'boomu') { if (!e.u.dead) { this.ev.push({ e: 'die', u: e.u, src: null }); this.remove(e.u); } }

@@ -144,3 +144,9 @@ button:focus-visible{outline:2px solid var(--c);outline-offset:2px}
 .stick,.stick i,#drv button{touch-action:none!important;pointer-events:auto}
 
 .off{flex-basis:100%;text-align:left;min-height:34px;font-size:15px;color:var(--warn)}.off.ok{color:var(--ok)}.off.bad{color:var(--bad)}
+
+#truce{position:absolute;left:50%;top:calc(54px + var(--st));transform:translateX(-50%);padding:5px 18px;background:rgba(16,58,92,.92);border:1px solid #6fbcf0;color:#e3f4ff;font:700 19px "Chakra Petch",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}#hud:has(#truce:not([hidden])) #toasts{margin-top:40px}
+#place .ring{display:none;width:auto;padding:0 14px;font:600 15px "Chakra Petch",sans-serif;background:var(--c);color:var(--ct,#fff)}#place.wl .ring{display:grid}#place.wl .ro{display:none}
+@media (max-width:760px) and (orientation:portrait){#truce{top:calc(88px + var(--st));font-size:16px}}
+#toasts{transition:opacity .25s}#hud:has(#banner.on):has(#truce:not([hidden])) #toasts{opacity:0}
+@media (min-width:1181px) and (pointer:fine){#banner{right:302px}#banner.on{font-size:clamp(24px,3vw,42px)}}

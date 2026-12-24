@@ -8,7 +8,7 @@ export const saveMixin = {
   save() {
     const o = { ...this.opt }; delete o.world; delete o.blank;
     return {
-      v: 1, opt: o, t: this.t, rel: Array.from(this.rel), dom: this.dom, hist: this.hist.slice(-400),
+      v: 1, opt: o, t: this.t, tr: [this.trOn, R(this.peace), R(this.truceAt), this.trW || 0], rel: Array.from(this.rel), dom: this.dom, hist: this.hist.slice(-400),
       F: this.F.map(F => ({ m: R(F.money), o: R(F.oil), cp: R(F.cp, 100), tech: [...F.tech], cd: Object.fromEntries(Object.entries(F.cd).map(([k, v]) => [k, R(v - this.t)])), att: Array.from(F.att, v => R(v)), al: F.alive ? 1 : 0, st: F.stat, bo: F.boost, tr: F.truce || {}, ai: F.ai ? F.ai.save() : null })),
       B: this.blds.filter(b => !b.dead).map(b => ({ i: b.id, T: b.T, f: b.f, x: b.x, z: b.z, r: b.rot, hp: R(b.hp), p: R(b.prog, 1000), q: b.q.map(q => [q.T, R(q.t), q.c, q.o]), ra: b.rally, k: b.known, c: R(b.charge), re: b.res, rt: R(b.resT) })),
       U: this.units.filter(u => !u.dead).map(u => ({ i: u.id, T: u.T, f: u.f, x: R(u.x), z: R(u.z), y: R(u.yaw, 100), hp: R(u.hp), r: u.rank, xp: R(u.xp), k: u.kills, s: u.stance, o: ord(u.o), q: u.q.length ? u.q.map(ord) : undefined, g: u.garr ? (u.garr.isB ? u.garr.id : 'c' + u.garr.id) : undefined, n: u.inn ? u.inn.id : undefined, l: u.load || undefined, st: u.st || undefined, h: u.home ? (u.home.sec !== undefined ? 's' + u.home.sec : u.home.id) : undefined, p: u.pad >= 0 ? u.pad : undefined, a: u.S.jet ? u.W.map(g => g.ammo) : undefined, sq: u.squad || undefined, hx: R(u.hx), hz: R(u.hz) })),
@@ -16,7 +16,7 @@ export const saveMixin = {
     };
   },
   restore(d) {
-    this.t = d.t; this.rel.set(d.rel); this.friends(); this.dom = d.dom; this.hist = d.hist || []; const ids = new Map();
+    this.t = d.t; if (d.tr) [this.trOn, this.peace, this.truceAt, this.trW] = d.tr; else if (this.truceAt) this.truceAt = Math.max(this.truceAt, d.t + 300); this.rel.set(d.rel); this.friends(); this.dom = d.dom; this.hist = d.hist || []; const ids = new Map();
     for (let i = 0; i <= NF; i++) { const F = this.F[i], q = d.F[i]; if (!q) continue; F.tech = new Set(q.tech.filter(t => TECH[t])); this.stats(F); F.alive = !!q.al; F.base = this.world.bases[i]; F.att.set(q.att); F.stat = q.st; F.truce = q.tr; for (const k in q.cd) F.cd[k] = this.t + q.cd[k]; }
     for (const s of d.S.entries()) { const t = this.sect[s[0]]; if (t) { t.own = s[1][0]; t.cap = s[1][1]; t.cf = s[1][2]; } } d.D.forEach((v, i) => { if (this.dumps[i]) this.dumps[i].amt = v; });
     for (const [i, hp] of d.C) { const b = this.civ[i]; if (b) { b.hp = hp; if (hp <= 0) this.razeCiv(b); } }

@@ -52,7 +52,7 @@ export function unitMats(gfx) {
 }
 export class Batch {
   constructor(gfx, geo, cap = 8, shade = true, mats = unitMats(gfx)) { this.g = gfx; this.geo = geo; this.n = 0; this.alloc(cap); this.m = new THREE.Mesh(geo, mats[0]); this.m.frustumCulled = false; this.m.visible = false; this.m.renderOrder = 4; gfx.scene.add(this.m); if (shade && mats[1]) { this.s = new THREE.Mesh(geo, mats[1]); this.s.frustumCulled = false; this.s.visible = false; gfx.shade.add(this.s); } }
-  alloc(cap) { const o = this.a; this.cap = cap; this.a = new Float32Array(cap * 16); if (o) this.a.set(o); const b = this.b = new THREE.InstancedInterleavedBuffer(this.a, 16, 1); b.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < 4; i++) this.geo.setAttribute('i' + i, new THREE.InterleavedBufferAttribute(b, 4, i * 4)); }
+  alloc(cap) { const o = this.a; if (o) { this.geo.dispose(); delete this.geo._maxInstanceCount; } this.cap = cap; this.a = new Float32Array(cap * 16); if (o) this.a.set(o); const b = this.b = new THREE.InstancedInterleavedBuffer(this.a, 16, 1); b.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < 4; i++) this.geo.setAttribute('i' + i, new THREE.InterleavedBufferAttribute(b, 4, i * 4)); }
   /** next free slot of 16 numbers: x y z scale | quaternion | turret, gun, recoil, spin | nation, damage, cut, glow */
   slot() { if (this.n >= this.cap) this.alloc(this.cap * 2); return this.n++ * 16; }
   put(x, y, z, s, qx, qy, qz, qw, tu, gu, re, sp, f, da, cut, gl) { const i = this.slot(), a = this.a; a[i] = x; a[i + 1] = y; a[i + 2] = z; a[i + 3] = s; a[i + 4] = qx; a[i + 5] = qy; a[i + 6] = qz; a[i + 7] = qw; a[i + 8] = tu; a[i + 9] = gu; a[i + 10] = re; a[i + 11] = sp; a[i + 12] = f; a[i + 13] = da; a[i + 14] = cut; a[i + 15] = gl; }

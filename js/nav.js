@@ -6,6 +6,9 @@ const NN = N * N, K = 8, M = N / K, MM = M * M;          // K fine cells per sid
 const BIT = [F_INF, F_VEH, F_SHIP];
 const DX = [1, 0, -1, 0, 1, 1, -1, -1], DZ = [0, 1, 0, -1, 1, -1, 1, -1], DL = [1, 1, 1, 1, 1.4142, 1.4142, 1.4142, 1.4142];
 
+/** cost of a base wall: a path may lead through it, but only its owner can simply drive on */
+export const WALL = 90;
+
 export class Nav {
   constructor(world) {
     this.w = world; this.cost = [0, 1, 2].map(() => new Uint8Array(NN)); this.link = [0, 1, 2].map(() => new Uint8Array(MM));
@@ -18,12 +21,12 @@ export class Nav {
 
   /** recompute costs after the ground or the buildings changed */
   refresh(i0, j0, i1, j1) {
-    const F = this.w.flag, H = this.w.H, HN = N + 1;
+    const F = this.w.flag, WL = this.w.wall, H = this.w.H, HN = N + 1;
     i0 = Math.max(1, i0 - 1); j0 = Math.max(1, j0 - 1); i1 = Math.min(N - 2, i1 + 1); j1 = Math.min(N - 2, j1 + 1);
     for (let c = 0; c < 3; c++) {
       const C = this.cost[c], b = BIT[c];
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-        const k = j * N + i, f = F[k]; if (!(f & b)) { C[k] = 0; continue; }
+        const k = j * N + i, f = F[k]; if (c < 2 && WL && WL[k]) { C[k] = WALL; continue; } if (!(f & b)) { C[k] = 0; continue; }
         let v = 10;
         if (c < 2) {
           if (f & F_ROAD) v = c ? 6 : 8; else { const h = j * HN + i, sl = Math.abs(H[h] - H[h + HN + 1]) + Math.abs(H[h + 1] - H[h + HN]); v += Math.min(14, sl * 1.4); if (f & F_WOOD) v += c ? 15 : 3; }
@@ -49,7 +52,7 @@ export class Nav {
   /** nearest passable point, in the same connected area as `comp` when that is given */
   free(c, x, z, comp, maxr = 60) {
     const C = this.cost[c], L = this.w.comp[c], ci = clamp(x / CS | 0, 1, N - 2), cj = clamp(z / CS | 0, 1, N - 2);
-    const ok = k => C[k] && (!comp || L[k] === comp);
+    const ok = k => C[k] && C[k] !== WALL && (!comp || L[k] === comp);
     if (ok(cj * N + ci)) return [x, z];
     for (let r = 1; r < maxr; r++) {
       let best = -1, bd = 1e9;

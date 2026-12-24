@@ -194,10 +194,10 @@ export class World {
       for (let k = 0; k < 2; k++) {
         const s = k ? 1 : -1; let px, pz, t = 0;
         do { const a = b.yaw + s * r.r(1.05, 1.75), q = r.r(225, 265); px = b.x + Math.sin(a) * q; pz = b.z + Math.cos(a) * q; } while (++t < 20 && (this.h(px, pz) < 2.5 || this.slope(px, pz) > .4));
-        this.dumps.push({ x: px, z: pz, amt: 60000, max: 60000, base: b.i });
+        this.dumps.push({ x: px, z: pz, amt: 80000, max: 80000, base: b.i });
       }
     }
-    for (const s of S) if (s.type === 'town' || s.type === 'arms') { const a = r.f() * TAU; this.dumps.push({ x: s.x + Math.sin(a) * 125, z: s.z + Math.cos(a) * 125, amt: 40000, max: 40000, base: -1 }); }
+    for (const s of S) if (s.type === 'town' || s.type === 'arms') { const a = r.f() * TAU; this.dumps.push({ x: s.x + Math.sin(a) * 125, z: s.z + Math.cos(a) * 125, amt: 54000, max: 54000, base: -1 }); }
   }
 
   /** level the ground under bases, towns and dumps */

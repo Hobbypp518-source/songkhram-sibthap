@@ -49,6 +49,7 @@ export class Terrain {
   }
   /** the ground was levelled or paved: refresh only that patch on the card */
   touch([i0, j0, i1, j1], pave) {
+    if (pave && this.chunks) for (let j = Math.max(0, j0 + 1); j < Math.min(N, j1); j++) for (let i = Math.max(0, i0 + 1); i < Math.min(N, i1); i++) this.fell(j * N + i);
     const r = this.g.r, gl = r.getContext(), p = r.properties.get(this.tH), x0 = Math.max(0, i0 - 2), y0 = Math.max(0, j0 - 2), x1 = Math.min(N, i1 + 3), y1 = Math.min(N, j1 + 3);
     if (p.__webglTexture) { r.state.activeTexture(gl.TEXTURE0); r.state.bindTexture(gl.TEXTURE_2D, p.__webglTexture); r.state.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); r.state.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); r.state.pixelStorei(gl.UNPACK_ALIGNMENT, 4); r.state.pixelStorei(gl.UNPACK_ROW_LENGTH, HN); r.state.pixelStorei(gl.UNPACK_SKIP_ROWS, 0); r.state.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0); gl.texSubImage2D(gl.TEXTURE_2D, 0, x0, y0, x1 - x0 + 1, y1 - y0 + 1, gl.RED, gl.FLOAT, this.w.H, y0 * HN + x0); r.state.pixelStorei(gl.UNPACK_ROW_LENGTH, 0); } else this.tH.needsUpdate = true;
     this.normals(i0 - 8, j0 - 8, i1 + 8, j1 + 8); this.part(this.tN, N, i0 - 8, j0 - 8, i1 + 8, j1 + 8); if (!pave) return; const k = this.M / N, M = this.M, a = Math.max(0, Math.floor((i0 + 1) * k)), b = Math.min(M - 1, Math.ceil((i1 - 1) * k)), c = Math.max(0, Math.floor((j0 + 1) * k)), d = Math.min(M - 1, Math.ceil((j1 - 1) * k));

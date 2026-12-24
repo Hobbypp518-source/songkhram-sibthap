@@ -10,7 +10,7 @@ export function intel(s) {
   if (s.t - I.t < 1.9) return I; I.t = s.t; for (const k of ['g', 'aa', 'b']) for (const a of I[k]) a.fill(0); I.air.fill(0); I.arm.fill(0); I.inf.fill(0); I.tot.fill(0);
   const c = (x, z) => clamp(z / IS | 0, 0, IW - 1) * IW + clamp(x / IS | 0, 0, IW - 1);
   for (const u of s.units) { if (u.dead || u.inn) continue; const v = u.S.cost * (.35 + .65 * u.hp / u.max) * (1 + u.rank * .15), k = c(u.x, u.z), S = u.S; if (!S.w.length) { I.b[u.f][k] += v; continue; } I.tot[u.f] += v; if (S.mv > 2) I.air[u.f] += v; else if (S.arm === 'inf') I.inf[u.f] += v; else I.arm[u.f] += v; if (S.mv < 3) I.g[u.f][k] += v; if (u.T === 'aa' || u.T === 'shorad' || u.T === 'fighter' || u.T === 'frigate') I.aa[u.f][k] += v; }
-  for (const b of s.blds) { if (b.prog < 1) continue; const k = c(b.x, b.z); if (b.S.def) I.g[b.f][k] += b.S.cost * 1.5 || 900; else I.b[b.f][k] += b.S.cost || 4000; if (b.T === 'aasite' || b.T === 'aagun') I.aa[b.f][k] += b.S.cost * 1.6; }
+  for (const b of s.blds) { if (b.prog < 1 || b.S.wall) continue; const k = c(b.x, b.z); if (b.S.def) I.g[b.f][k] += b.S.cost * 1.5 || 900; else I.b[b.f][k] += b.S.cost || 4000; if (b.T === 'aasite' || b.T === 'aagun') I.aa[b.f][k] += b.S.cost * 1.6; }
   return I;
 }
 const sum = (A, x, z, r = 1) => { const i = clamp(x / IS | 0, 0, IW - 1), j = clamp(z / IS | 0, 0, IW - 1); let s = 0; for (let b = Math.max(0, j - r); b <= Math.min(IW - 1, j + r); b++) for (let a = Math.max(0, i - r); a <= Math.min(IW - 1, i + r); a++) s += A[b * IW + a]; return s; };
@@ -25,6 +25,8 @@ export class AI {
   load(d) { this.wave = d.w || 0; this.pool = []; this.G = []; }
   on() { return !this.F.human || this.F.auto; }
   born(u) { if (this.on() && u.S.w.length) this.pool.push(u); }
+  /** a general truce begins: armies go home */
+  standDown(now) { for (const g of this.G) if (g.kind === 'army' && g.st === 'go') { g.st = 'back'; g.t0 = now; g.tgt = null; this.s.order(g.us, 'retreat', this.rx, this.rz); } this.threat = null; }
   /** somebody hits our things */
   alarm(e, f) { if (!this.on()) return; const now = this.s.t; if (this.threat && now - this.threat.t < 6 && this.threat.big && !e.isB) return; this.threat = { x: e.x, z: e.z, t: now, f, big: e.isB }; if (f < NF && now - (this.F.hotT || 0) > 1) { this.F.hot = f; this.F.hotT = now; } }
 
@@ -48,14 +50,17 @@ export class AI {
     W('repair', !n('repair') && min > 3); W('airfield', !n('airfield') && F.tier > 1 && min > 4 / p.air);
     W('lab', !n('lab') && F.tier > 1 && min > 6.5); W('factory', n('factory') < (F.inc > 30 ? 2 : 1) + (F.inc > 60 && p.veh > 1.1 ? 1 : 0) && min > 5); W('supply', n('supply') < 2 && F.n.truck >= 8 && min > 9); W('barracks', n('barracks') < 2 && (p.inf > 1.2 || F.money > 5000) && min > 6);
     W('airfield', n('airfield') < 2 && p.air > 1.2 && min > 12 && F.money > 3500); W('naval', !n('naval') && min > 7 / p.ship && F.money > 2200);
-    const def = n('bunker') + n('atsite') + n('aagun') + n('aasite') + n('arty'), wd = (min * .62 + (this.threat && now - this.threat.t < 60 ? 2 : 0)) * p.def; if (def < Math.min(16, wd) && F.money > 700) { const k = def % 5, aaN = n('aagun') + n('aasite') * 2, aw = foeAir > 1500 ? 2 + foeAir / 6000 : min > 6 ? 1 : 0; W(aaN < aw ? (F.tier > 1 && aaN > 1 ? 'aasite' : 'aagun') : k === 0 || k === 3 ? 'bunker' : k === 4 && F.tier > 1 && p.art >= 1 ? 'arty' : 'atsite', 1); }
+    const def = n('bunker') + n('atsite') + n('aagun') + n('aasite') + n('arty') + n('gunsite') + n('morsite') + n('gatsite') + n('rktsite'), wd = (min * .62 + (this.threat && now - this.threat.t < 60 ? 2 : 0)) * p.def; if (def < Math.min(16, wd) && F.money > 700) { const k = def % 5, aaN = n('aagun') + n('aasite') * 2, aw = foeAir > 1500 ? 2 + foeAir / 6000 : min > 6 ? 1 : 0; W(aaN < aw ? (F.tier > 1 && aaN > 1 ? 'aasite' : 'aagun') : k === 0 ? 'bunker' : k === 3 ? (F.tier > 1 && Math.random() < .5 ? 'gatsite' : 'morsite') : k === 4 && F.tier > 1 && p.art >= 1 ? (Math.random() < .5 ? 'arty' : 'rktsite') : k === 2 ? 'gunsite' : 'atsite', 1); }
+    W('engdep', !n('engdep') && min > 5 && F.money > 1500); W('dome', n('dome') < (min > 16 ? 2 : 1) && min > 8 && F.money > 2600);
     W('silo', this.s.opt.diff > 1 && F.tier > 2 && F.money > 9000 && min > 16 && !n('silo') && p.agg > 1);
     let hold = 0; if (want.length && sites < 2 + (F.fobs || 0)) { const T = want[0], c = B[T].cost; if (F.money >= c) this.place(T); else if (T === 'power' || T === 'factory' || T === 'supply' || T === 'radar' || T === 'barracks') hold = c; else hold = c * .5; }
     // trucks first, then research, then the army
     const tr = Math.min(8, 2 + min * 1.1 | 0); if (n('supply') && (F.n.truck || 0) + F.blds.reduce((a, b) => a + b.q.filter(q => q.T === 'truck').length, 0) < tr && F.money > 450) s.train(this.i, 'truck');
     if (F.bn.lab && F.money > 2600) { const lab = F.blds.find(b => b.T === 'lab' && b.prog >= 1 && !b.res); if (lab) { const L = Object.keys(TECH).filter(t => !F.tech.has(t) && (TECH[t].tier || 2) <= F.tier); if (L.length) s.research(lab, L[Math.random() * L.length | 0]); } }
     // the army is bought one unit at a time, always from the branch that lags furthest behind the plan
-    for (let k = 0; k < 6; k++) {
+    // keep the number of units playable, above all while everybody saves up in a truce
+    const full = s.units.length > 820 * s.opt.pop && F.pop > 45 || s.trOn && F.pop > F.popMax * .62;
+    for (let k = 0; k < 6 && !full; k++) {
       let nx = this.next; if (nx && (now - nx.t > 40 || s.locked(F, F.S[nx.T], nx.T))) nx = null; if (!nx) nx = this.plan(I, now); this.next = nx; if (!nx) break;
       const S = F.S[nx.T], c = s.price(F, nx.T); if (F.pop + S.pop > F.popMax) { this.next = null; break; } if (F.oil < S.oil) { this.dry = now + 25; this.next = null; continue; }
       if (F.money - c < hold * (S.cat === 'inf' ? .5 : .8)) break; s.train(this.i, nx.T); this.next = null;
@@ -84,8 +89,8 @@ export class AI {
     const s = this.s, F = this.F, b = F.hq, yaw = F.base.yaw, D = BLD[T], rnd = Math.random; let rot = Math.round(yaw / (Math.PI / 2)) & 3;
     const go = (x, z, rad) => { const p = s.spot(this.i, T, x, z, rad, rot); if (!p) return false; return !s.build(this.i, T, p[0], p[1], rot); };
     if (D.def) {
-      const near = s.sect.filter(q => q.own === this.i && !q.s.isle); if (rnd() < .45 && near.length) { const q = near.sort((a, c) => c.hot - a.hot)[rnd() < .6 ? 0 : rnd() * near.length | 0], a = rnd() * TAU; if (go(q.x + Math.sin(a) * 42, q.z + Math.cos(a) * 42, 40)) return; }
-      let a = yaw + (rnd() - .5) * 2.2; if (this.threat && s.t - this.threat.t < 90) a = Math.atan2(this.threat.x - b.x, this.threat.z - b.z) + (rnd() - .5) * .5; const q = T === 'aagun' || T === 'aasite' ? 90 + rnd() * 80 : 165 + rnd() * 60; if (go(b.x + Math.sin(a) * q, b.z + Math.cos(a) * q, 56)) return; this.no[T] = s.t + 12; return;
+      const near = T === 'dome' ? [] : s.sect.filter(q => q.own === this.i && !q.s.isle); if (rnd() < .45 && near.length) { const q = near.sort((a, c) => c.hot - a.hot)[rnd() < .6 ? 0 : rnd() * near.length | 0], a = rnd() * TAU; if (go(q.x + Math.sin(a) * 42, q.z + Math.cos(a) * 42, 40)) return; }
+      let a = yaw + (rnd() - .5) * 2.2; if (this.threat && s.t - this.threat.t < 90) a = Math.atan2(this.threat.x - b.x, this.threat.z - b.z) + (rnd() - .5) * .5; const q = T === 'dome' ? 50 + rnd() * 50 : T === 'aagun' || T === 'aasite' || T === 'rktsite' ? 90 + rnd() * 80 : 165 + rnd() * 60; if (go(b.x + Math.sin(a) * q, b.z + Math.cos(a) * q, 56)) return; this.no[T] = s.t + 12; return;
     }
     if (T === 'supply') { const d = s.dumps.filter(d => d.amt > 5000).sort((p, q) => d2(p.x, p.z, b.x, b.z) - d2(q.x, q.z, b.x, b.z))[this.count('supply') ? 1 : 0]; if (d) { const a = Math.atan2(d.x - b.x, d.z - b.z); if (go(b.x + Math.sin(a) * 165, b.z + Math.cos(a) * 165, 80)) return; } }
     if (T === 'naval') { for (let k = 0; k < 26; k++) { const a = rnd() * TAU, q = 60 + rnd() * 330, x = b.x + Math.sin(a) * q, z = b.z + Math.cos(a) * q, h = s.world.h(x, z); if (h > 1.5 || h < -3) continue; for (rot = 0; rot < 4; rot++) if (go(x, z, 32)) return; } for (const t of s.sect) if (t.own === this.i && t.type === 'port') for (rot = 0; rot < 4; rot++) if (go(t.x, t.z, 150)) return; this.no[T] = s.t + 90; return; }
@@ -114,8 +119,8 @@ export class AI {
     }
     for (const g of caps) this.capTeam(g, I, now);
     this.defend(I, now);
-    if (form) { form.str = this.val(form.us); const need = (3600 + Math.min(15000, min * 950)) * this.temper / this.p.agg, wait = now - form.t0; if (form.str > need || form.us.length > 34 || wait > 150 && form.str > need * .55) { form.st = 'go'; form.str0 = form.str; form.stage = 0; form.tgt = null; this.wave++; } }
-    for (const g of this.G) if (g.kind === 'army' && g.st !== 'form') this.army(g, I, now);
+    if (form && !s.trOn) { form.str = this.val(form.us); const need = (3600 + Math.min(15000, min * 950)) * this.temper / this.p.agg, wait = now - form.t0; if (form.str > need || form.us.length > 34 || wait > 150 && form.str > need * .55) { form.st = 'go'; form.str0 = form.str; form.stage = 0; form.tgt = null; this.wave++; } }
+    for (const g of this.G) if (g.kind === 'army' && g.st !== 'form' && !(s.trOn && g.st === 'go')) this.army(g, I, now);
     if (fly) this.flight(fly, I, now); if (nav) this.fleet(nav, I, now); this.jets(I, now);
   }
   defend(I, now) {
@@ -145,7 +150,7 @@ export class AI {
     if (!g.tgt) {
       let b = null, bs = 0; for (const q of s.sect) { const v = this.want(q, g.x, g.z, str, I, now) * (.75 + Math.random() * .5) * 1.4; if (v > bs) { bs = v; b = { q, x: q.x, z: q.z }; } }
       // or go for the throat
-      for (let f = 0; f < NF; f++) { const E = s.F[f]; if (!E.alive || !s.hos(this.i, f) || !E.hq || E.hq.dead) continue; const d = hyp(E.hq.x - hq.x, E.hq.z - hq.z), def = sum(I.g[f], E.hq.x, E.hq.z, 2) + 1500, v = clamp(str / def, 0, 1.8) * (str > def * .85 ? 1 : .25) * 3.4 / (1 + d / 1100) * (1 - F.att[f] / 150) * this.p.agg * (.7 + Math.random() * .6) * clamp((now - 240) / 400, 0, 1); if (v > bs) { bs = v; const L = E.blds.filter(q => q.prog >= 1), q = L.sort((p, q) => hyp(p.x - g.x, p.z - g.z) - hyp(q.x - g.x, q.z - g.z))[0] || E.hq; b = { b: Math.random() < .5 ? E.hq : q, x: q.x, z: q.z, base: 1 }; } }
+      for (let f = 0; f < NF; f++) { const E = s.F[f]; if (!E.alive || !s.hos(this.i, f) || !E.hq || E.hq.dead) continue; const d = hyp(E.hq.x - hq.x, E.hq.z - hq.z), def = sum(I.g[f], E.hq.x, E.hq.z, 2) + 1500, v = clamp(str / def, 0, 1.8) * (str > def * .85 ? 1 : .25) * 3.4 / (1 + d / 1100) * (1 - F.att[f] / 150) * this.p.agg * (.7 + Math.random() * .6) * clamp((now - 240) / 400, 0, 1); if (v > bs) { bs = v; const L = E.blds.filter(q => q.prog >= 1 && !q.S.wall), q = L.sort((p, q) => hyp(p.x - g.x, p.z - g.z) - hyp(q.x - g.x, q.z - g.z))[0] || E.hq; b = { b: Math.random() < .5 ? E.hq : q, x: q.x, z: q.z, base: 1 }; } }
       if (!b) { g.st = 'form'; g.t0 = now; return; } g.tgt = b; g.t0 = now; g.stage = 0; const d = hyp(b.x - g.x, b.z - g.z); if (d > 420) { const k = (d - 270) / d, p = s.nav.free(1, g.x + (b.x - g.x) * k, g.z + (b.z - g.z) * k, s.nav.comp(1, g.x, g.z)); if (p) { g.sx = p[0]; g.sz = p[1]; s.order(g.us, 'amove', p[0], p[1]); return; } } g.stage = 1; this.assault(g); return;
     }
     if (g.stage === 0) { let near = 0; for (const u of g.us) if (hyp(u.x - g.sx, u.z - g.sz) < 120) near++; if (near > g.us.length * .66 || now - g.t0 > 110) { g.stage = 1; g.t0 = now; this.assault(g); } else for (const u of g.us) if (u.o.k === 'idle' && hyp(u.x - g.sx, u.z - g.sz) > 140) s.order([u], 'amove', g.sx, g.sz); return; }
@@ -163,7 +168,7 @@ export class AI {
   jets(I, now) {
     const s = this.s, F = this.F, J = s.units.filter(u => u.f === this.i && u.S.jet && !u.dead && u.st === 'park' && u.stT <= 0 && u.o.k === 'idle' && s.armed(u)); if (!J.length) return; const bomb = J.filter(u => u.T === 'strike'), ftr = J.filter(u => u.T === 'fighter');
     if (bomb.length && now > (this.nb || 0)) {
-      this.nb = now + 8 + this.D.think * 8; let t = null, bs = 0; const hq = F.hq; for (const b of s.blds) { if (!s.hos(this.i, b.f) || b.dead) continue; const d = hyp(b.x - hq.x, b.z - hq.z); if (d > 3300) continue; const aa = sum(I.aa[b.f], b.x, b.z, 1), v = (b.S.def ? 1.6 : 1) * Math.max(900, b.S.cost || 3500) * (b.hp < b.max * .5 ? 1.5 : 1) * (1 - F.att[b.f] / 150) / (1 + d / 1500) / (1 + aa / 1700) * (.6 + Math.random() * .8); if (v > bs) { bs = v; t = b; } } for (const u of s.units) { if (!s.hos(this.i, u.f) || u.f === MILITIA || u.S.mv > 2 || u.S.cost < 900 || now - u.seen[this.i] > 2) continue; const v = u.S.cost * 1.3 * Math.random(); if (v > bs) { bs = v; t = u; } } if (t) s.order(bomb.slice(0, 1 + (bomb.length > 2 ? 2 : bomb.length - 1)), 'attack', t.x, t.z, t);
+      this.nb = now + 8 + this.D.think * 8; let t = null, bs = 0; const hq = F.hq; for (const b of s.blds) { if (!s.hos(this.i, b.f) || b.dead || b.S.wall) continue; const d = hyp(b.x - hq.x, b.z - hq.z); if (d > 3300) continue; const aa = sum(I.aa[b.f], b.x, b.z, 1), v = (b.S.def ? 1.6 : 1) * Math.max(900, b.S.cost || 3500) * (b.hp < b.max * .5 ? 1.5 : 1) * (1 - F.att[b.f] / 150) / (1 + d / 1500) / (1 + aa / 1700) * (.6 + Math.random() * .8); if (v > bs) { bs = v; t = b; } } for (const u of s.units) { if (!s.hos(this.i, u.f) || u.f === MILITIA || u.S.mv > 2 || u.S.cost < 900 || now - u.seen[this.i] > 2) continue; const v = u.S.cost * 1.3 * Math.random(); if (v > bs) { bs = v; t = u; } } if (t) s.order(bomb.slice(0, 1 + (bomb.length > 2 ? 2 : bomb.length - 1)), 'attack', t.x, t.z, t);
     }
     if (ftr.length && this.foeAir > 800 && now > (this.nf || 0)) { this.nf = now + 25; const army = this.G.find(h => h.kind === 'army' && h.st === 'go'), x = army ? army.x : F.hq.x, z = army ? army.z : F.hq.z; s.order(ftr.slice(0, 2), 'patrol', x + 120, z); }
   }
@@ -186,7 +191,7 @@ export class AI {
   }
 
   /* ---------- diplomacy ---------- */
-  power(f) { const I = intel(this.s), F = this.s.F[f]; return I.tot[f] + F.sectN * 900 + F.blds.length * 260; }
+  power(f) { const I = intel(this.s), F = this.s.F[f]; return I.tot[f] + F.sectN * 900 + F.blds.reduce((n, b) => n + (b.S.wall ? 0 : 260), 0); }
   /** would we accept? kind: 1 truce, 2 alliance */
   weigh(f, kind, gift = 0) {
     const s = this.s, F = this.F, E = s.F[f]; if (!E.alive) return -99; let a = F.att[f] + (E.D.mods.dip || 0) + gift / 60; const mine = this.power(this.i), his = this.power(f); let top = 0, tf = -1; for (let q = 0; q < NF; q++) if (s.F[q].alive) { const p = this.power(q); if (p > top) { top = p; tf = q; } }

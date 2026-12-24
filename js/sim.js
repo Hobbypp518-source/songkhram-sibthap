@@ -2,7 +2,7 @@
 import { TAU, clamp, lerp, hyp, angd, toward, turnTo, RNG } from './util.js';
 import { nation, NF, MILITIA, UNITS, BLD, WPN, SWAP, DM, TECH, SECT, DIFF, NATIONS } from './data.js';
 import { World, WS, CS, N, F_VEH, F_INF, F_SHIP, F_ROAD, F_WOOD, F_BRIDGE, F_BLD, F_NOBLD } from './map.js';
-import { Nav } from './nav.js';
+import { Nav, WALL } from './nav.js';
 import { AI } from './ai.js';
 import { airMixin } from './air.js';
 import { powerMixin } from './powers.js';
@@ -41,11 +41,12 @@ class Bld {
   }
 }
 
+const TRUCE_AT = 600, TRUCE_LEN = 300;
 export class Sim {
   constructor(opt = {}) {
-    this.opt = Object.assign({ seed: 7, human: -1, mode: 'ffa', diff: 1, pop: 1, dom: 1, rich: 1 }, opt);
+    this.opt = Object.assign({ seed: 7, human: -1, mode: 'ffa', diff: 1, pop: 1, dom: 1, rich: 1, truce: 1 }, opt); this.trOn = 0; this.peace = 0; this.truceAt = this.opt.truce ? TRUCE_AT : 0;
     this.world = opt.world || new World(this.opt.seed).all();
-    this.nav = new Nav(this.world); this.rng = new RNG(this.opt.seed * 31 + 5);
+    this.world.wall = new Uint8Array(N * N); this.wmap = new Map(); this.nav = new Nav(this.world); this.rng = new RNG(this.opt.seed * 31 + 5);
     this.t = 0; this.tick = 0; this.units = []; this.blds = []; this.proj = []; this.late = []; this.ev = []; this.log = []; this.scans = []; this.over = null; this.dom = { f: -1, t: 0 }; this.hist = [];
     this.head = new Int32Array(HW * HW); this.next = new Int32Array(4096); this.bhead = new Int32Array(HW * HW); this.bnext = new Int32Array(2048); this.bdirty = true;
     this.Q1 = []; this.Q2 = []; this.Q3 = []; this.Q4 = []; this.pq = [];
@@ -74,7 +75,7 @@ export class Sim {
       s.cost = Math.round(u.cost * ((m.cost && m.cost[c]) || 1) * ((m.only && m.only[id]) || 1) / 10) * 10; s.name = F.D.names[id] || u.n;
       s.w = ((SWAP[F.D.id] && SWAP[F.D.id][id]) || u.w).map(k => gun(k, c)); s.acc = u.acc || 20; s.turn = u.turn || 6; s.pr = u.cat === 'sup' ? .7 : 1; s.g = c; S[id] = s;
     }
-    for (const id in BLD) { const b = BLD[id], s = { ...b, arm: b.def ? 'def' : 'bld', mv: 1, cat: 'bld' }; s.cost = Math.round(b.cost * ((m.cost && m.cost.bld) || 1) / 10) * 10; s.sight = b.sight * sg; s.wpn = (b.wpn || []).map(k => gun(k, 'def')); s.name = id === 'aasite' && F.D.names.aasite ? 'ฐานยิง ' + F.D.names.aasite : b.n; s.pr = b.def ? 1 : .32; B[id] = s; }
+    for (const id in BLD) { const b = BLD[id], s = { ...b, arm: b.def ? 'def' : 'bld', mv: 1, cat: 'bld' }; s.cost = Math.round(b.cost * ((m.cost && m.cost.bld) || 1) / 10) * 10; s.sight = b.sight * sg; s.wpn = (b.wpn || []).map(k => gun(k, 'def')); s.name = id === 'aasite' && F.D.names.aasite ? 'ฐานยิง ' + F.D.names.aasite : b.n; s.pr = b.wall ? .03 : b.def ? 1 : .32; B[id] = s; }
     F.S = S; F.B = B; F.incK = 1; F.vet = 0; F.aps = 0; F.cdK = m.pcd || 1; F.capK = m.cap || 1; F.xpK = m.xp || 1; F.repK = m.rep || 1; F.cpK = m.cp || 1; F.townK = m.town || 1; F.resK = m.res || 1;
     for (const t of tx) { if (t.inc) F.incK *= t.inc; if (t.vet) F.vet = 1; if (t.aps) F.aps = 1; }
     if (F.ai || this.units) for (const u of this.units || []) if (u.f === F.i) this.rearm(u);
@@ -90,7 +91,15 @@ export class Sim {
   }
   friends() { for (let a = 0; a <= NF; a++) { const fr = [a]; for (let b = 0; b < NF; b++) if (a !== b && a < NF && this.rel[a * (NF + 1) + b] === 2) fr.push(b); this.F[a].fr = fr; } }
   setRel(a, b, v) { this.rel[a * (NF + 1) + b] = v; this.rel[b * (NF + 1) + a] = v; this.friends(); }
-  hos(a, b) { return a !== b && this.rel[a * (NF + 1) + b] === 0; }
+  /** the world government stops all fighting for a while */
+  truceStep() {
+    const t = this.t; if (!this.trOn) { if (!this.truceAt) return; if (!this.trW && t > this.truceAt - 30) { this.trW = 1; this.say(-1, 'gov', 'รัฐบาลโลกเตรียมประกาศพักรบ\nอีก 30 วินาทีทุกชาติต้องหยุดยิง'); } if (t < this.truceAt) return;
+      this.trOn = 1; this.trW = 0; this.peace = t + TRUCE_LEN; this.say(-1, 'gov', 'ประกาศจากรัฐบาลโลก: พักรบ 5 นาที\nทุกชาติหยุดยิง สร้างฐานและเตรียมกองทัพได้ตามปกติ');
+      for (const u of this.units) { u.wb = null; u.tg = null; u.ch = null; for (const g of u.W) { g.tgt = null; g.left = 0; } if (u.o.k === 'attack' || u.o.k === 'fire') { u.q.length = 0; this.start(u, { k: 'stop' }); } } for (const F of this.F) if (F.ai && (!F.human || F.auto)) F.ai.standDown(t); return; }
+    if (!this.trW && t > this.peace - 60) { this.trW = 1; this.say(-1, 'gov', 'อีก 1 นาทีจะหมดเวลาพักรบ\nเตรียมกองทัพให้พร้อม'); } if (t < this.peace) return;
+    this.trOn = 0; this.trW = 0; this.truceAt = this.opt.truce > 1 ? t + TRUCE_AT : 0; this.say(-1, 'gov', 'หมดเวลาพักรบ\nสงครามเริ่มต่อแล้ว ลุยได้เลย');
+  }
+  hos(a, b) { return !this.trOn && a !== b && this.rel[a * (NF + 1) + b] === 0; }
   ally(a, b) { return a === b || this.rel[a * (NF + 1) + b] === 2; }
 
   /* ---------- opening positions ---------- */
@@ -150,11 +159,11 @@ export class Sim {
   snap(T, x, z, rot) { const b = BLD[T], sw = rot & 1, w = sw ? b.d : b.w, d = sw ? b.w : b.d; return [(Math.round(x / CS - w / 2) + w / 2) * CS, (Math.round(z / CS - d / 2) + d / 2) * CS]; }
   /** why a structure cannot stand here, or '' */
   canPlace(f, T, x, z, rot, free) {
-    const w = this.world, Fl = w.flag, D = BLD[T], cs = this.cellsAt(T, x, z, rot); if (cs.i0 < 4 || cs.j0 < 4 || cs.i0 + cs.w > N - 4 || cs.j0 + cs.d > N - 4) return 'นอกแผนที่';
+    const w = this.world, Fl = w.flag, D = BLD[T], WL = w.wall, cs = this.cellsAt(T, x, z, rot); if (cs.i0 < 4 || cs.j0 < 4 || cs.i0 + cs.w > N - 4 || cs.j0 + cs.d > N - 4) return 'นอกแผนที่';
     let wet = 0;
-    for (const k of cs) { const q = Fl[k]; if (q & (F_BLD | F_ROAD | F_BRIDGE)) return 'พื้นที่ไม่ว่าง'; if (!(q & F_VEH)) { if (D.shore && w.H[(k / N | 0) * (N + 1) + k % N] < 1) { wet++; continue; } return 'พื้นที่ลาดชันหรือเป็นน้ำ'; } }
+    for (const k of cs) { const q = Fl[k]; if (q & (D.wall ? F_BLD | F_BRIDGE : F_BLD | F_ROAD | F_BRIDGE)) return 'พื้นที่ไม่ว่าง'; if (!(q & F_VEH)) { if (D.shore && w.H[(k / N | 0) * (N + 1) + k % N] < 1) { wet++; continue; } return 'พื้นที่ลาดชันหรือเป็นน้ำ'; } }
     if (D.shore) { if (wet < 2 || wet > cs.length * .6) return 'ต้องสร้างคร่อมแนวชายฝั่ง'; const p = this.nav.free(2, x, z, 1, 9); if (!p) return 'น้ำตื้นเกินไป'; }
-    if (!D.def) for (let j = -1; j <= cs.d; j++) for (let i = -1; i <= cs.w; i++) if ((i < 0 || j < 0 || i === cs.w || j === cs.d) && Fl[(cs.j0 + j) * N + cs.i0 + i] & F_BLD) return 'ชิดสิ่งก่อสร้างอื่นเกินไป';
+    if (!D.def) for (let j = -1; j <= cs.d; j++) for (let i = -1; i <= cs.w; i++) if ((i < 0 || j < 0 || i === cs.w || j === cs.d) && Fl[(cs.j0 + j) * N + cs.i0 + i] & F_BLD && !WL[(cs.j0 + j) * N + cs.i0 + i]) return 'ชิดสิ่งก่อสร้างอื่นเกินไป';
     for (const s of this.sect) if (hyp(s.x - x, s.z - z) < 24) return 'ใกล้ธงยึดพื้นที่เกินไป';
     for (const s of this.dumps) if (hyp(s.x - x, s.z - z) < 30) return 'ใกล้คลังเสบียงเกินไป';
     if (free) return '';
@@ -175,6 +184,7 @@ export class Sim {
   addBld(T, f, x, z, rot = 0, prog = 0, quiet) {
     const F = this.F[f], w = this.world;[x, z] = this.snap(T, x, z, rot);
     const b = new Bld(newId(), T, F.B[T], f, x, z, rot), cs = this.cellsAt(T, x, z, rot); b.cells = Array.from(cs); b.was = b.cells.map(k => w.flag[k]); b.y = 0;
+    if (b.S.wall) { const k = cs[0]; b.y = w.g(x, z); w.flag[k] |= F_BLD | F_NOBLD; if (w.wood[k]) { w.wood[k] = 0; w.flag[k] &= ~F_WOOD; this.ev.push({ e: 'tree', k }); } w.wall[k] = 1; this.wmap.set(k, b); this.nav.refresh(cs.i0, cs.j0, cs.i0 + 1, cs.j0 + 1); b.prog = prog; if (prog < 1) b.hp = b.max * .15; this.blds.push(b); F.blds.push(b); this.bdirty = true; if (prog >= 1) this.finished(b, true); return b; }
     let h = 0; for (const k of cs) h += w.H[(k / N | 0) * (N + 1) + k % N]; h /= cs.length; if (b.S.shore) h = 2.4; b.y = h;
     // level the ground a little so that nothing floats
     if (!b.S.shore) { const HN = N + 1; for (let j = -1; j <= cs.d + 1; j++) for (let i = -1; i <= cs.w + 1; i++) { const k = (cs.j0 + j) * HN + cs.i0 + i, inn = i >= 0 && j >= 0 && i <= cs.w && j <= cs.d; w.H[k] = inn ? h : lerp(w.H[k], h, .5); } this.ground = [cs.i0 - 2, cs.j0 - 2, cs.i0 + cs.w + 2, cs.j0 + cs.d + 2]; this.ev.push({ e: 'ground', b: this.ground }); }
@@ -187,8 +197,22 @@ export class Sim {
   }
   finished(b, quiet) {
     const F = this.F[b.f]; b.prog = 1; F.bn[b.T] = (F.bn[b.T] || 0) + 1; this.recount(F);
-    if (!quiet) { this.ev.push({ e: 'built', b }); if (b.S.free) for (const T of b.S.free) this.birth(b, T); this.say(F.i, 'built', b.S.name + ' สร้างเสร็จแล้ว', b); }
+    if (b.S.dome) b.charge = b.S.cap; if (b.S.wall) return; if (!quiet) { this.ev.push({ e: 'built', b }); if (b.S.free) for (const T of b.S.free) this.birth(b, T); this.say(F.i, 'built', b.S.name + ' สร้างเสร็จแล้ว', b); }
   }
+  /** squares of a straight wall between two points, joined side to side */
+  wallLine(x0, z0, x1, z1) {
+    let i = clamp(x0 / CS | 0, 4, N - 5), j = clamp(z0 / CS | 0, 4, N - 5); const a = clamp(x1 / CS | 0, 4, N - 5), b = clamp(z1 / CS | 0, 4, N - 5), dx = Math.abs(a - i), dz = Math.abs(b - j), sx = Math.sign(a - i), sz = Math.sign(b - j), L = [[i, j]]; let p = 0, q = 0;
+    while ((p < dx || q < dz) && L.length < 140) { if ((p + .5) / (dx || 1e-9) < (q + .5) / (dz || 1e-9) && p < dx || q >= dz) { i += sx; p++; } else { j += sz; q++; } L.push([i, j]); } return L.map(c => [(c[0] + .5) * CS, (c[1] + .5) * CS]);
+  }
+  /** a rectangle around everything that stands near the headquarters */
+  wallRing(f) {
+    const F = this.F[f], h = F.hq && !F.hq.dead ? F.hq : null; if (!h) return []; let x0 = h.x - 60, x1 = h.x + 60, z0 = h.z - 60, z1 = h.z + 60; for (const b of F.blds) if (!b.S.wall && hyp(b.x - h.x, b.z - h.z) < 235) { x0 = Math.min(x0, b.x - b.w / 2 - 22); x1 = Math.max(x1, b.x + b.w / 2 + 22); z0 = Math.min(z0, b.z - b.d / 2 - 22); z1 = Math.max(z1, b.z + b.d / 2 + 22); }
+    const m = 192; x0 = Math.max(x0, h.x - m); x1 = Math.min(x1, h.x + m); z0 = Math.max(z0, h.z - m); z1 = Math.min(z1, h.z + m); const o = []; for (const s of [[x0, z0, x1, z0], [x1, z0, x1, z1], [x1, z1, x0, z1], [x0, z1, x0, z0]]) { const L = this.wallLine(...s); L.pop(); o.push(...L); } return o;
+  }
+  /** which squares are still free, and what they cost */
+  wallPlan(f, L) { const c = this.F[f].B.wall.cost, G = L.map(p => !this.canPlace(f, 'wall', p[0], p[1], 0)), n = G.filter(Boolean).length; return { L, G, n, cost: n * c, can: Math.min(n, this.F[f].money / c | 0) }; }
+  buildWalls(f, L) { let n = 0, why = ''; for (const p of L) { const w = this.build(f, 'wall', p[0], p[1], 0); if (!w) n++; else { why = w; if (w === 'งบประมาณไม่พอ') break; } } return [n, n && why !== 'งบประมาณไม่พอ' ? '' : why]; }
+  wallAt(k, u) { const b = this.wmap.get(k); return b && !b.dead && b.prog >= 1 && !this.ally(b.f, u.f) ? b : null; }
   /** order a new structure; pays at once */
   build(f, T, x, z, rot = 0) {
     const F = this.F[f], S = F.B[T], why = this.canPlace(f, T, x, z, rot); if (why) return why; const lock = this.locked(F, S, T); if (lock) return lock; if (F.money < S.cost) return 'งบประมาณไม่พอ';
@@ -222,6 +246,7 @@ export class Sim {
   }
   unbuild(b) {
     if (b.dead) return; b.dead = true; const F = this.F[b.f], w = this.world, i = F.blds.indexOf(b); if (i >= 0) F.blds.splice(i, 1); if (b.prog >= 1) F.bn[b.T]--;
+    if (b.S.wall) { const k = b.cells[0]; w.flag[k] = b.was[0] & ~F_WOOD; w.wall[k] = 0; this.wmap.delete(k); this.nav.refresh(k % N, k / N | 0, k % N, k / N | 0); this.bdirty = true; return; }
     b.cells.forEach((k, n) => { const o = b.was[n]; w.flag[k] = o & ~F_WOOD; w.bh[k] = 0; }); const c = b.cells, i0 = Math.min(...c.map(k => k % N)), i1 = Math.max(...c.map(k => k % N)), j0 = c[0] / N | 0, j1 = c[c.length - 1] / N | 0; this.nav.refresh(i0, j0, i1, j1);
     for (const u of b.gar.slice()) this.leave(u, .5); this.bdirty = true; this.recount(F);
     if (b.pads) for (const u of b.pads) if (u && !u.dead && u.st === 'park') this.kill(u, b.hitBy);
@@ -230,9 +255,11 @@ export class Sim {
   bstep(b, dt) {
     const F = this.F[b.f], now = this.t;
     if (b.prog < 1) {
-      if (F.sites < 2 + F.fobs) { F.sites++; b.prog += dt / b.S.t * (F.pw < 1 ? .7 : 1) * F.boost; b.hp = Math.min(b.max, b.hp + b.max * .85 * dt / b.S.t); if (b.prog >= 1) this.finished(b); } return;
+      if (b.S.wall || F.sites < 2 + F.fobs) { if (!b.S.wall) F.sites++; b.prog += dt / b.S.t * (F.pw < 1 ? .7 : 1) * F.boost; b.hp = Math.min(b.max, b.hp + b.max * .85 * dt / b.S.t); if (b.prog >= 1) this.finished(b); } return;
     }
-    if (b.tEmp > now) return;
+    if (b.S.wall || b.tEmp > now) return;
+    if (b.S.dome && b.charge < b.S.cap) b.charge = Math.min(b.S.cap, b.charge + dt * .5 * F.pw);
+    if (b.S.eng && F.alive && (F.n.engi || 0) < 3 * (F.bn.engdep || 1)) { b.et = (b.et || 0) + dt; if (b.et > 25) { b.et = 0; this.birth(b, 'engi'); } }
     b.th -= dt;
     if (b.th <= 0) {
       b.th = b.W.length ? .45 : 1; this.watch(b); if (b.W.length) this.scan(b);
@@ -264,14 +291,14 @@ export class Sim {
     if (T === 'truck') u.o = { k: 'harv' };
     else if (b.rally) this.order([u], b.rally.k || 'move', b.rally.x, b.rally.z);
     else if (S.mv < 2) { const a = yaw + (Math.random() - .5) * 1.6, p = this.nav.free(S.mv, b.x + Math.sin(a) * (q + 22 + Math.random() * 22), b.z + Math.cos(a) * (q + 22 + Math.random() * 22), 0, 16); if (p) this.order([u], 'move', p[0], p[1]); }
-    if (F.ai) F.ai.born(u); if (F.human) this.say(b.f, 'ready', S.name + ' พร้อมรบ', u); return u;
+    if (b.S.eng) { u.grp = { kind: 'fix' }; u.hx = u.x; u.hz = u.z; return u; } if (F.ai) F.ai.born(u); if (F.human) this.say(b.f, 'ready', S.name + ' พร้อมรบ', u); return u;
   }
 
   /* ---------- economy ---------- */
   econ() {
     for (let i = 0; i < NF; i++) {
       const F = this.F[i]; if (!F.alive) continue; this.recount(F);
-      let m = 8, o = 1, cp = .02, val = 0; for (const s of this.sect) if (s.own === i) { m += s.D.inc * (s.type === 'town' || s.type === 'metro' ? F.townK : 1); o += s.D.oil; cp += s.D.cp ? .02 : .0015; }
+      let m = 13, o = 1, cp = .02, val = 0; for (const s of this.sect) if (s.own === i) { m += s.D.inc * (s.type === 'town' || s.type === 'metro' ? F.townK : 1); o += s.D.oil; cp += s.D.cp ? .02 : .0015; }
       const k = F.incK * F.boost; m *= k; o *= k; F.money += m; F.oil += o; F.inc = lerp(F.inc || m, m + (F.haul || 0), .08); F.haul = 0; F.oinc = o; F.stat.earn += m;
       F.cp = Math.min(20, F.cp + cp * F.cpK);
     }
@@ -286,7 +313,7 @@ export class Sim {
     if (this.over) return; const h = this.opt.human, live = this.F.slice(0, NF).filter(F => F.alive);
     if (h >= 0 && !this.F[h].alive) { this.over = { win: false, why: 'กองบัญชาการของคุณถูกทำลาย', f: -1 }; return; }
     if (live.length && live.every(F => this.ally(live[0].i, F.i))) { this.over = { win: h < 0 || this.ally(h, live[0].i), why: 'กำจัดศัตรูทั้งหมด', f: live[0].i }; return; }
-    if (!this.opt.dom) return;
+    if (!this.opt.dom || this.trOn) return;
     // holding most of the continent for three minutes also wins
     let top = -1, tv = 0; for (const F of live) { let v = 0; for (const b of F.fr) v += this.F[b].sectV; if (v > tv) { tv = v; top = F.i; } }
     if (tv >= this.sectTot * .62) { if (this.dom.f < 0 || !this.ally(this.dom.f, top)) { this.dom = { f: top, t: 0 }; this.say(-1, 'dom', nation(top).n + ' ครองทวีปเกินครึ่ง ถ้าไม่มีใครหยุดได้ใน 3 นาทีจะชนะสงคราม', null, top); } this.dom.t++; if (this.dom.t >= 180) this.over = { win: h < 0 || this.ally(h, top), why: 'ครองพื้นที่เกิน 60% ของทวีปนาน 3 นาที', f: top }; }
@@ -298,6 +325,7 @@ export class Sim {
 
   /* ---------- sectors ---------- */
   sectors(dt) {
+    if (this.trOn) return;
     for (const s of this.sect) {
       const n = this.near(s.x, s.z, s.r, this.Q3); let own = 0, best = -1, bw = 0; const wt = this._wt || (this._wt = new Float32Array(NF + 1)); wt.fill(0);
       for (let i = 0; i < n; i++) { const u = this.Q3[i]; if (u.S.mv > 1 || u.drop > 0 || !u.S.cap) continue; wt[u.f] += u.S.cap; }
@@ -429,6 +457,7 @@ export class Sim {
     const S = u.S, o = u.o, now = this.t; u.wood = S.mv < 2 && this.world.flag[this.world.cell(u.x, u.z)] & F_WOOD ? 1 : 0;
     if (u.W.length) this.scan(u); if (S.mv === 4) { this.jetThink(u); return; } if (u.T === 'truck') { this.truck(u); return; }
     if (S.rep && (o.k === 'idle' || o.k === 'repair')) this.mend(u);
+    if (u.wb) { const b = u.wb; if (b.dead || !this.hos(u.f, b.f) || hyp(b.x - u.x, b.z - u.z) > 26 + u.r) { u.wb = null; u.halt = 0; } else if (!u.tg || u.tg.isB) { let ok = 0; for (const g of u.W) if (this.usable(g.w, b)) { g.tgt = b; ok = 1; } if (ok) { u.tg = b; u.halt = 1; u.stuck = 0; if (o.k === 'move' || o.k === 'retreat' || o.k === 'attack') return; } else u.wb = null; } }
     const main = u.tg;
     switch (o.k) {
       case 'idle': case 'hold': {
@@ -448,7 +477,7 @@ export class Sim {
         break;
       }
       case 'attack': {
-        const t = o.t; if (!this.valid(t, u.f) || !this.canHit(u, t)) { this.done(u); break; }
+        const t = o.t; if (this.trOn || !this.valid(t, u.f) || !this.canHit(u, t)) { this.done(u); break; }
         let ok = false; for (const g of u.W) { if (!this.usable(g.w, t)) continue; const d = Math.max(0, hyp(t.x - u.x, t.z - u.z) - (t.isB ? t.r : 0)); if (d <= g.w.rng && d >= g.w.min && (g.w.art || g.w.k === 'arc' || this.los(u, t))) { g.tgt = t; ok = true; } }
         if (ok) { u.halt = 1; u.tg = t; } else if (!u.garr) { u.halt = 0; const d = hyp(t.x - u.x, t.z - u.z); if (d < u.W[0].w.min) { const a = Math.atan2(u.x - t.x, u.z - t.z); if (!u.path && !u.pend) this.go(u, u.x + Math.sin(a) * 60, u.z + Math.cos(a) * 60); } else if (S.mv === 3) { u.gx = t.x; u.gz = t.z; } else if (now > u.chT || !u.path && !u.pend) { u.chT = now + 2.4; this.go(u, t.x, t.z); } }
         break;
@@ -480,6 +509,10 @@ export class Sim {
   mend(u) {
     let t = u.o.k === 'repair' ? u.o.t : null; if (t && (t.dead || t.hp >= t.max || t.prog < 1)) { t = null; u.o.t = null; }
     if (!t && u.o.k === 'idle' && u.stance < 2) { let bd = 62 * 62; const n = this.near(u.x, u.z, 60, this.Q3); for (let i = 0; i < n; i++) { const e = this.Q3[i]; if (e !== u && this.ally(e.f, u.f) && e.S.cat !== 'inf' && e.S.mv < 3 && e.hp < e.max * .98) { const d = (e.x - u.x) ** 2 + (e.z - u.z) ** 2; if (d < bd) { bd = d; t = e; } } } if (!t) { const m = this.nearB(u.x, u.z, 60, this.Q2); for (let i = 0; i < m; i++) { const e = this.Q2[i]; if (this.ally(e.f, u.f) && e.prog >= 1 && e.hp < e.max * .98) { t = e; break; } } } }
+    if (!t && u.o.k === 'idle' && u.stance < 2) {                       // sappers of the engineer depot look after the whole base
+      let D = null, bd = 420; for (const b of this.F[u.f].blds) if (b.S.eng && b.prog >= 1) { const d = hyp(b.x - u.x, b.z - u.z); if (d < bd) { bd = d; D = b; } }
+      if (D) { let bs = 0; for (const e of this.F[u.f].blds) { if (e.prog < 1 || e.hp > e.max * .97 || hyp(e.x - D.x, e.z - D.z) > D.S.eng) continue; const s = (1.05 - e.hp / e.max) * (e.S.wall ? .3 : e.T === 'hq' ? 2 : 1) / (1 + hyp(e.x - u.x, e.z - u.z) / 260) / (this.t - (e.rpT || -9) < 1.2 && e.rpU !== u.id ? 1.8 : 1); if (s > bs) { bs = s; t = e; } } if (t) { t.rpT = this.t; t.rpU = u.id; } else if (bd > 60 && !u.path && !u.pend && this.t > u.chT) { u.chT = this.t + 4; this.go(u, D.x + Math.sin(D.yaw + u.id) * 26, D.z + Math.cos(D.yaw + u.id) * 26); u.hx = u.gx; u.hz = u.gz; } }
+    }
     u.rt = t; if (t) { const d = hyp(t.x - u.x, t.z - u.z) - (t.isB ? t.R : t.r); if (d > 12 && this.t > u.chT) { u.chT = this.t + 2; this.go(u, t.x, t.z); } else if (d <= 12) { u.halt = 1; } } else if (u.o.k === 'repair') this.done(u);
   }
 
@@ -491,7 +524,7 @@ export class Sim {
     let D = u.dump; if (!D || D.amt <= 0) { D = null; let b = 1e18; for (const d of this.dumps) if (d.amt > 0) { const q = hyp(d.x - base.x, d.z - base.z) + (d.base >= 0 && d.base !== u.f ? 1500 : 0); if (q < b && q < 1400) { b = q; D = d; } } u.dump = D; if (!D) return; }
     if (hyp(D.x - u.x, D.z - u.z) < 19) { u.path = null; u.wait = 3.2; u.act = 1; } else if (!u.path && !u.pend) { const a = u.id * 2.4; this.go(u, D.x + Math.sin(a) * 12, D.z + Math.cos(a) * 12); }
   }
-  truckStep(u, dt) { u.wait -= dt; if (u.wait <= 0) { u.wait = 0; if (u.act === 1 && u.dump) { u.load = Math.min(200, u.dump.amt); u.dump.amt -= u.load; } else if (u.act === 2) { this.pay(this.F[u.f], u.load); if (u.f === this.opt.human) this.ev.push({ e: 'pay', x: u.x, z: u.z, v: Math.round(u.load * this.F[u.f].incK) }); u.load = 0; } u.act = 0; u.th = 0; } }
+  truckStep(u, dt) { u.wait -= dt; if (u.wait <= 0) { u.wait = 0; if (u.act === 1 && u.dump) { u.load = Math.min(260, u.dump.amt); u.dump.amt -= u.load; } else if (u.act === 2) { this.pay(this.F[u.f], u.load); if (u.f === this.opt.human) this.ev.push({ e: 'pay', x: u.x, z: u.z, v: Math.round(u.load * this.F[u.f].incK) }); u.load = 0; } u.act = 0; u.th = 0; } }
 
   /* ---------- riding and garrisons ---------- */
   room(t) { return t.S.carry && (t.cargo ? t.cargo.length : 0) < t.S.carry; }
@@ -528,6 +561,7 @@ export class Sim {
     }
     this.shove(u, fx, fz, dt, want);
   }
+  canGo(C, k, u, want) { if (C[k] !== WALL) return C[k] > 0; const b = this.wallAt(k, u); if (b && want) u.wb = b; return !b; }
   /** move by a velocity while neighbours, houses and water push back */
   shove(u, fx, fz, dt, want) {
     const S = u.S, w = this.world, m = S.mv, c = w.cell(u.x, u.z), fl = w.flag[c];
@@ -539,9 +573,9 @@ export class Sim {
     }
     const cl = m === 2 ? 5 : 9; sx = clamp(sx * 5, -cl, cl); sz = clamp(sz * 5, -cl, cl);
     let nx = u.x + (fx + sx) * dt, nz = u.z + (fz + sz) * dt; const C = this.nav.cost[m];
-    if (!C[w.cell(nx, nz)]) {
-      if (!C[c]) { const p = this.nav.free(m, u.x, u.z, 0, 20); if (p) { const a = p[0] - u.x, b = p[1] - u.z, l = hyp(a, b) || 1, k = Math.min(l, 12 * dt + l * .08); nx = u.x + a / l * k; nz = u.z + b / l * k; } }
-      else if (C[w.cell(nx, u.z)]) { nz = u.z; u.v *= .96; } else if (C[w.cell(u.x, nz)]) { nx = u.x; u.v *= .96; } else { nx = u.x; nz = u.z; u.v *= .7; }
+    if (!this.canGo(C, w.cell(nx, nz), u, want)) {
+      if (!this.canGo(C, c, u, 0)) { const p = this.nav.free(m, u.x, u.z, 0, 20); if (p) { const a = p[0] - u.x, b = p[1] - u.z, l = hyp(a, b) || 1, k = Math.min(l, 12 * dt + l * .08); nx = u.x + a / l * k; nz = u.z + b / l * k; } }
+      else if (this.canGo(C, w.cell(nx, u.z), u, 0)) { nz = u.z; u.v *= .96; } else if (this.canGo(C, w.cell(u.x, nz), u, 0)) { nx = u.x; u.v *= .96; } else { nx = u.x; nz = u.z; u.v *= .7; }
     }
     if (m === 1 && S.arm === 'heavy' || m === 1 && fl & F_WOOD) { const k = w.cell(nx, nz); if (w.wood[k] && Math.abs(u.v) > 2) { w.wood[k] = 0; w.flag[k] &= ~F_WOOD; this.ev.push({ e: 'tree', k, x: u.x, z: u.z }); } }
     u.x = nx; u.z = nz; u.y = m === 2 ? (S.stealth ? -1.2 : 0) : w.g(nx, nz);
@@ -549,7 +583,7 @@ export class Sim {
 
   /* ---------- shooting ---------- */
   fight(u, dt) {
-    const W = u.W, n = W.length; if (!n) return; const now = this.t, mov = Math.abs(u.v) > 1.2 && u.S.mv < 3, pin = u.sup > .55 ? .55 : 1;
+    const W = u.W, n = W.length; if (!n || this.trOn) return; const now = this.t, mov = Math.abs(u.v) > 1.2 && u.S.mv < 3, pin = u.sup > .55 ? .55 : 1;
     // the turret follows the first weapon
     const mt = W[0].tgt || (n > 1 ? W[1].tgt : null); let aim = true;
     if (W[0].w.tur) { const a = mt && !mt.dead ? Math.atan2(mt.x - u.x, mt.z - u.z) : u.isB ? u.tur : u.yaw; const rt = (u.S.arm === 'heavy' ? 1.5 : u.isB ? 2 : 2.4) * dt, da = angd(u.tur, a); if (mt || Math.abs(da) > .02) u.tur += clamp(da, -rt, rt); aim = Math.abs(angd(u.tur, a)) < .14; }
@@ -564,6 +598,7 @@ export class Sim {
   }
   men(u) { return u.S.men ? Math.max(1, Math.ceil(u.hp / u.max * u.S.men - .001)) : 1; }
   shoot(u, g, t, at) {
+    if (this.trOn) return null;
     const w = g.w, now = this.t; u.fireT = now; const gx = t ? t.x : at.x, gz = t ? t.z : at.z, dx = gx - u.x, dz = gz - u.z, d = Math.sqrt(dx * dx + dz * dz) || 1;
     let acc = w.acc, dmg = w.dmg * (1 + u.rank * .1) * (u.tBlitz > now ? 1.25 : 1); if (u.man) { acc = 2; dmg *= 1.3; } if (w.gk && !(t && t.S.mv > 2)) dmg *= w.gk; if (w.per) dmg *= this.men(u); else if (u.S.men && w.k !== 'arc' && this.men(u) < u.S.men * .5) dmg *= .6;
     if (u.S.mv < 2 && Math.abs(u.v) > 1.2) acc *= .75; if (u.sup > .55) acc *= .7; if (t && !t.isB && !t.spot && Math.abs(t.v) > 9 && w.k !== 'msl') acc *= .82; if (t && t.wood) acc *= .85; if (u.garr) acc = Math.min(1, acc * 1.1); acc += u.rank * .02;
@@ -579,6 +614,7 @@ export class Sim {
     const P = this.proj; let n = 0;
     for (let i = 0; i < P.length; i++) {
       const p = P[i]; p.t += dt; const t = p.tgt; if (t && (p.k === 'msl' || p.k === 'torp')) { if (!t.dead) { p.x1 = t.x; p.z1 = t.z; p.y1 = t.S.mv > 2 ? t.y : t.y + (t.isB ? 4 : 1.4); } else p.tgt = null; }
+      if (p.hi && !p.ck && p.t > p.T - Math.min(.9, p.T * .4)) { p.ck = 1; if (this.icept(p)) continue; }
       if (p.t < p.T) { P[n++] = p; continue; } this.land(p);
     }
     P.length = n;
@@ -607,6 +643,7 @@ export class Sim {
 
   /** damage after armour, facing, cover and shields */
   hurt(e, v, dt, src, sx, sz, f = src ? src.f : -1) {
+    if (this.trOn && f >= 0 && f !== e.f) return; if (e.S.wall && src && src.S && src.S.cat === 'inf') v *= 4;
     for (const q of this.scans) if (q.f === f && q.f !== e.f && hyp(e.x - q.x, e.z - q.z) < q.r) { v *= 1.25; break; }
     if (e.dead) return; const S = e.S, now = this.t; let k = dt ? DM[dt][e.st === 'park' ? 'light' : S.arm] : 1; if (!k) return;
     if (S.arm === 'heavy' && sx !== undefined && dt !== 'he') { const a = Math.abs(angd(e.yaw, Math.atan2(sx - e.x, sz - e.z))); k *= a < .9 ? .85 : a < 2.2 ? 1.12 : 1.55; }
@@ -622,7 +659,7 @@ export class Sim {
   kill(e, src, f = src ? src.f : -1) {
     if (e.dead) return; const F = this.F[e.f], K = f >= 0 ? this.F[f] : null; e.hp = 0;
     if (K && K !== F) { const c = e.S.cost || 3000; K.cp = Math.min(20, K.cp + c / 2600 * K.cpK * (e.f === MILITIA ? .4 : 1)); if (e.isB) { K.stat.bk++; K.money += c * .1; } else K.stat.kill++; if (src && src.kills !== undefined) src.kills++; this.angry(e.f, f, c / 700); }
-    if (e.isB) { F.stat.bl++; this.ev.push({ e: 'bdie', b: e, src }); this.say(e.f, 'bdie', e.S.name + ' ถูกทำลาย', e, f); this.unbuild(e); if (e.T === 'hq' || e.T === 'fob') this.headless(F, f); return; }
+    if (e.isB) { F.stat.bl++; this.ev.push({ e: 'bdie', b: e, src }); if (!e.S.wall) this.say(e.f, 'bdie', e.S.name + ' ถูกทำลาย', e, f); this.unbuild(e); if (e.T === 'hq' || e.T === 'fob') this.headless(F, f); return; }
     F.stat.loss++; if (e.cargo) { for (const u of e.cargo.slice()) { if (e.S.mv > 2) { u.inn = null; this.remove(u); F.stat.loss++; } } if (e.S.mv < 3) { const c = e.cargo.slice(); this.unload(e); for (const u of c) { u.hp *= .55; } } e.cargo = null; }
     this.ev.push({ e: 'die', u: e, src }); this.remove(e); if (F.human && this.t - (this.dT || -99) > 14 && e.S.cost > 700) { this.dT = this.t; this.say(e.f, 'unitlost', 'เสีย ' + e.S.name, e, f); }
   }
@@ -649,14 +686,14 @@ export class Sim {
     if (u.man) { this.manual(u, dt); return; }
     u.th -= dt; if (u.th <= 0) { u.th = .36 + Math.random() * .12; this.think(u); if (u.dead) return; }
     if (u.S.mv === 4) this.jet(u, dt); else if (u.S.mv === 3) this.heli(u, dt); else this.drive(u, dt);
-    if (u.rt && !u.rt.dead) { const t = u.rt, d = hyp(t.x - u.x, t.z - u.z) - (t.isB ? t.R : t.r); if (d <= 14 && t.hp < t.max) { t.hp = Math.min(t.max, t.hp + u.S.rep * dt * this.F[u.f].repK * (t.isB ? 2 : 1)); if (Math.random() < dt * 2.5) this.ev.push({ e: 'weld', x: (u.x + t.x) / 2, z: (u.z + t.z) / 2, y: u.y + 1.5 }); } }
+    if (u.rt && !u.rt.dead) { const t = u.rt, d = hyp(t.x - u.x, t.z - u.z) - (t.isB ? t.R : t.r); if (d <= 14 && t.hp < t.max) { t.hp = Math.min(t.max, t.hp + u.S.rep * dt * this.F[u.f].repK * (t.isB ? 3 : 1)); if (Math.random() < dt * 2.5) this.ev.push({ e: 'weld', x: (u.x + t.x) / 2, z: (u.z + t.z) / 2, y: u.y + 1.5 }); } }
     this.fight(u, dt); if (u.rank === 3 && this.t - u.hitT > 6 && u.hp < u.max) u.hp = Math.min(u.max, u.hp + u.max * .006 * dt);
   }
   step(dt = DT) {
     this.t += dt; this.tick++; this.hash(); const T = this.tick, me = this.opt.human;
     // the player sees the whole map
     if (me >= 0) { for (const u of this.units) u.seen[me] = this.t; if (T % 5 === 1) for (const b of this.blds) b.known |= 1 << me; }
-    if (T % 20 === 0) this.econ(); for (const F of this.F) F.sites = 0;
+    if (T % 20 === 0) { this.econ(); this.truceStep(); } for (const F of this.F) F.sites = 0;
     const B = this.blds; for (let i = 0; i < B.length; i++) if (!B[i].dead) this.bstep(B[i], dt);
     const U = this.units; for (let i = 0; i < U.length; i++) this.ustep(U[i], dt);
     this.shots(dt); this.laters(dt); if (T % 5 === 0) { this.sectors(dt * 5); if (T % 10 === 0) this.scouts(); }
