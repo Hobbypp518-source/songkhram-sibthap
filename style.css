@@ -217,3 +217,9 @@ button:focus-visible{outline:2px solid var(--c);outline-offset:2px}
 .mob #bf .fsl{display:none}#hud:not(.mob) #bf{width:auto;padding:0 12px;display:flex;align-items:center;gap:7px;font:600 14px "Chakra Petch","IBM Plex Sans Thai",sans-serif;white-space:nowrap}@media (max-width:1180px){#hud:not(.mob) #bf .fsl{display:none}}
 
 #hud:not(.mob) #arms{grid-template-columns:repeat(3,68px)}#hud:not(.mob) #arms button{height:52px}#hud:not(.mob) #arms span{font-size:11.500px}#hud:not(.mob) #arms .all:not(.on){box-shadow:inset 0 0 0 2px var(--c)}#hud:not(.mob) #groups{bottom:calc(128px + var(--sb))}
+
+#nk{position:absolute;left:50%;bottom:calc(84px + var(--sb));transform:translateX(-50%);height:44px;padding:0 18px;display:flex;align-items:center;gap:9px;border-radius:12px;background:rgba(14,13,17,.85);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2);font:600 15px "Chakra Petch","IBM Plex Sans Thai",sans-serif;white-space:nowrap}#nk .ic{font-size:21px;color:var(--warn)}#nk.go{background:#c62a16;color:#fff;box-shadow:0 0 0 2px #ff9a6a,0 0 22px rgba(255,70,30,.55);font-size:17px}#nk.go .ic{color:#fff}
+@media (min-width:1181px) and (pointer:fine){#nk{left:calc((100vw - 302px)/2)}}
+#hud.mob #nk{left:calc(10px + var(--sl));top:calc(90px + var(--st));bottom:auto;transform:none;height:38px;padding:0 13px;font-size:14px;z-index:0}.mob #goals{z-index:1}#hud.mob.side #nk{display:none}
+@media (orientation:portrait) and (max-width:760px){#hud.mob #nk{top:calc(130px + var(--st))}}
+#hud:not(.mob) #sel:not(.many) #cmd{grid-template-columns:none;grid-template-rows:repeat(2,46px);grid-auto-flow:column;grid-auto-columns:46px}#hud:not(.mob) #nk{bottom:calc(132px + var(--sb))}
