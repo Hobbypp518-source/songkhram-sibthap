@@ -123,7 +123,8 @@ export class Input {
   }
   /** keep the present selection as a squad in the first free place */
   squad() { const L = this.mine(); if (!L.length) return; let i = 1; while (i < 4 && this.groups[i] && this.groups[i].some(u => !u.dead)) i++; if (this.groups[i] && this.groups[i].some(u => !u.dead)) { this.sq = (this.sq || 0) % 4 + 1; i = this.sq; } for (let k = 1; k < 5; k++) if (k !== i && this.groups[k]) this.groups[k] = this.groups[k].filter(u => !L.includes(u)); this.group(i, true); }
-  army() { this.select(this.s.units.filter(u => u.f === this.h && !u.dead && !u.inn && u.S.w.length && u.S.cat !== 'sup' && u.T !== 'engi')); const n = this.sel.size; if (!n || !this.G.hud.mob) this.G.hud.toast(n ? `เลือก ${n} หน่วย` : 'ยังไม่มีกองทัพ'); }
+  whole() { return this.s.units.filter(u => u.f === this.h && !u.dead && !u.inn && u.S.w.length && u.S.cat !== 'sup' && u.T !== 'engi'); }
+  army() { this.select(this.whole()); const n = this.sel.size; if (!n || !this.G.hud.mob) this.G.hud.toast(n ? `เลือก ${n} หน่วย` : 'ยังไม่มีกองทัพ'); }
   idle() { const L = this.s.units.filter(u => u.f === this.h && !u.dead && !u.inn && !u.garr && u.o.k === 'idle' && u.S.w.length && !(u.S.jet && u.stT > 0)); if (!L.length) { this.G.hud.toast('ทุกหน่วยมีงานทำ'); return; } this.idI = ((this.idI || 0) + 1) % L.length; const u = L[this.idI]; this.select([u]); this.goto(u.x, u.z); }
   group(i, set) { if (set) { this.groups[i] = this.mine(); this.G.hud.toast(`ตั้งกลุ่ม ${i}: ${this.groups[i].length} หน่วย`); return; } const g = (this.groups[i] || []).filter(u => !u.dead); if (!g.length) return; const now = performance.now(); if (this.lg === i && now - this.lgT < 380) { const u = g[0]; this.goto(u.x, u.z); } this.lg = i; this.lgT = now; this.select(g); }
   cinema(v) { const G = this.G; v = v === undefined ? !G.cine : v; G.cine = v ? { t: 0 } : null; if (!v) { G.cam.ttilt = 0; } G.hud.$('mc').classList.toggle('on', !!v); }
