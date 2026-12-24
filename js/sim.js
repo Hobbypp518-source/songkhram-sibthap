@@ -42,7 +42,7 @@ class Bld {
 }
 
 /** units one building can make at the same time; share of the listed time a unit takes */
-const MAXQ = 40, FAST = .5;
+const MAXQ = 40, FAST = .5, POPCAP = 250;
 const TRUCE_AT = 600, TRUCE_LEN = 300;
 export class Sim {
   constructor(opt = {}) {
@@ -232,6 +232,10 @@ export class Sim {
   train(f, T, at) {
     const F = this.F[f], S = F.S[T], lock = this.locked(F, S, T); if (lock) return lock; const c = this.price(F, T); if (F.money < c) return 'งบประมาณไม่พอ'; if (F.oil < S.oil) return 'น้ำมันไม่พอ';
     let b = at && at.T === S.from && at.prog >= 1 ? at : null; if (!b) for (const q of F.blds) if (q.T === S.from && q.prog >= 1 && q.q.length < MAXQ && (!b || q.q.length < b.q.length)) b = q; if (!b || b.q.length >= MAXQ) return 'โรงงานกำลังผลิตเต็มที่แล้ว';
+    // say at once when there is no room, and keep the money
+    let pop = 0, jets = 0; for (const o of F.blds) for (const p of o.q) { pop += F.S[p.T].pop; if (F.S[p.T].jet) jets++; }
+    if (S.jet && jets >= this.padsFree(f)) return 'ที่จอดเครื่องบินเต็ม สร้างฐานบินเพิ่มก่อน';
+    if (F.pop + pop + S.pop > F.popMax) return F.popMax >= (POPCAP * this.opt.pop | 0) ? `กำลังพลเต็มเพดาน ${F.pop + pop}/${F.popMax} แล้ว` : `กำลังพลเต็ม ${F.pop + pop}/${F.popMax} สร้างค่ายพักกำลังพลหรือยึดเมืองเพิ่ม`;
     F.money -= c; F.oil -= S.oil; b.q.push({ T, t: 0, c, o: S.oil }); return '';
   }
   qt(b) { let s = 0; for (const q of b.q) s += this.F[b.f].S[q.T].t - q.t; return s; }
@@ -244,7 +248,7 @@ export class Sim {
     for (const b of F.blds) { if (b.prog < 1) continue; const p = b.S.pw || 0; if (p > 0) F.make += p; else F.use -= p; if (b.S.pop) F.popMax += b.S.pop; if (b.S.gives) F.tier = Math.max(F.tier, b.S.gives); if (b.T === 'fob') F.fobs++; }
     if (F.tier === 3 && !F.bn.radar) F.tier = 1;
     for (const s of this.sect) if (s.own === F.i) { F.has[s.type] = (F.has[s.type] || 0) + 1; F.popMax += s.D.pop || 0; F.make += s.D.pw || 0; }
-    F.popMax = Math.min(200, F.popMax + (F.D.mods.pop || 0)) * this.opt.pop | 0; F.pw = F.make >= F.use ? 1 : Math.max(.35, F.make / F.use);
+    F.popMax = Math.min(POPCAP, F.popMax + (F.D.mods.pop || 0)) * this.opt.pop | 0; F.pw = F.make >= F.use ? 1 : Math.max(.35, F.make / F.use);
   }
   unbuild(b) {
     if (b.dead) return; b.dead = true; const F = this.F[b.f], w = this.world, i = F.blds.indexOf(b); if (i >= 0) F.blds.splice(i, 1); if (b.prog >= 1) F.bn[b.T]--;
@@ -273,8 +277,8 @@ export class Sim {
     if (b.q.length) {
       b.full = 0; let rs = -1; for (let i = 0; i < b.q.length; i++) {
         const q = b.q[i], S = F.S[q.T];
-        if (q.t === 0) { if (rs < 0) { rs = 0; for (const o of F.blds) for (const p of o.q) if (p.t > 0) rs += F.S[p.T].pop; } if (F.pop + rs + S.pop > F.popMax) { b.full = 1; continue; } rs += S.pop; }
-        q.t += dt * F.pw * F.boost; if (q.t >= S.t) { if (this.birth(b, q.T)) { b.q.splice(i--, 1); if (rs >= 0) rs -= S.pop; } else q.t = S.t; }
+        if (q.t === 0) { if (rs < 0) { rs = 0; for (const o of F.blds) for (const p of o.q) if (p.t > 0 && p.t < F.S[p.T].t) rs += F.S[p.T].pop; } if (F.pop + rs + S.pop > F.popMax) { b.full = 1; continue; } rs += S.pop; }
+        q.t += dt * F.pw * F.boost; if (q.t >= S.t) { if (F.pop + S.pop <= F.popMax && this.birth(b, q.T)) { b.q.splice(i--, 1); if (rs >= 0) rs -= S.pop; } else q.t = S.t; }
       }
     }
     if (b.res) { b.resT += dt * F.pw * F.boost; if (b.resT >= TECH[b.res].t) { F.tech.add(b.res); this.stats(F); for (const q of F.blds) q.S = F.B[q.T]; this.say(F.i, 'tech', 'วิจัยสำเร็จ: ' + TECH[b.res].n, b); b.res = null; } }

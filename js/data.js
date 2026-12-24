@@ -167,7 +167,7 @@ export const BLD = {
   supply: { n: 'ศูนย์ส่งกำลัง', w: 4, d: 4, hp: 1800, cost: 1000, t: 15, pw: -1, sight: 100, tier: 1, tab: 'base', free: ['truck', 'truck'], d_: 'จุดรับเสบียง แถมรถขนเสบียง 2 คัน' },
   barracks: { n: 'ค่ายทหารราบ', w: 4, d: 3, hp: 1500, cost: 500, t: 10, pw: -2, sight: 100, tier: 1, tab: 'base', mk: 'inf', d_: 'ฝึกทหารราบทุกประเภท' },
   factory: { n: 'โรงงานยานเกราะ', w: 5, d: 4, hp: 2400, cost: 1500, t: 20, pw: -5, sight: 100, tier: 1, tab: 'base', mk: 'veh', need: 'supply', d_: 'ผลิตรถถัง รถรบ และปืนใหญ่' },
-  depot: { n: 'ค่ายพักกำลังพล', w: 3, d: 3, hp: 900, cost: 450, t: 9, pw: -1, sight: 80, tier: 1, tab: 'base', pop: 12, d_: 'เพิ่มกำลังพลสูงสุด 12' },
+  depot: { n: 'ค่ายพักกำลังพล', w: 3, d: 3, hp: 900, cost: 450, t: 9, pw: -1, sight: 80, tier: 1, tab: 'base', pop: 15, d_: 'เพิ่มกำลังพลสูงสุด 15 (รวมทั้งหมดไม่เกิน 250)' },
   radar: { n: 'สถานีเรดาร์', w: 3, d: 3, hp: 1200, cost: 1000, t: 16, pw: -4, sight: 420, tier: 1, tab: 'base', need: 'factory', gives: 2, d_: 'ปลดล็อกเทคโนโลยีระดับ 2 และตรวจจับหน่วยพรางตัวให้กองทัพยิง' },
   airfield: { n: 'ฐานบิน', w: 11, d: 5, hp: 2600, cost: 2000, t: 24, pw: -5, sight: 160, tier: 2, tab: 'base', mk: 'air', pads: 4, d_: 'ผลิตอากาศยาน รองรับเครื่องบินไอพ่น 4 ลำ' },
   naval: { n: 'อู่ทัพเรือ', w: 5, d: 5, hp: 2600, cost: 1500, t: 20, pw: -4, sight: 160, tier: 1, tab: 'base', mk: 'ship', need: 'factory', shore: 1, d_: 'ต่อเรือรบ ต้องสร้างติดชายฝั่ง' },
