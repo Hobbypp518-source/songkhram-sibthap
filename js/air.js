@@ -50,7 +50,8 @@ export const airMixin = {
     if (u.st === 'park') {
       if (!this.homeOk(u)) { this.kill(u, u.hitBy); return; } if (u.stT > 0) return;
       if (o.k === 'attack' && (!this.valid(o.t, u.f) || !this.canHit(u, o.t))) { this.done(u); return; } if (o.k !== 'idle' && o.k !== 'hold') { this.wake(u); return; }
-      if (u.stance < 2 && u.T === 'fighter' && !u.q.length) { const h = u.home, n = this.near(h.x, h.z, 800, this.Q3); let b = null, bd = 1e9; for (let i = 0; i < n; i++) { const e = this.Q3[i]; if (e.S.mv > 2 && e.st !== 'park' && this.hos(u.f, e.f) && now - e.seen[u.f] < 1.6) { const d = hyp(e.x - h.x, e.z - h.z); if (d < bd) { bd = d; b = e; } } } if (b) { u.o = { k: 'attack', t: b, auto: 1 }; this.wake(u); } }
+      if (u.stance < 2 && u.T === 'fighter' && !u.q.length) { const h = u.home, n = this.near(h.x, h.z, 1700, this.Q3); let b = null, bd = 1e9; for (let i = 0; i < n; i++) { const e = this.Q3[i]; if (e.S.mv > 2 && e.st !== 'park' && this.hos(u.f, e.f) && now - e.seen[u.f] < 1.6) { const d = hyp(e.x - h.x, e.z - h.z); if (d < bd) { bd = d; b = e; } } } if (b) { u.o = { k: 'attack', t: b, auto: 1 }; this.wake(u); } }
+      if (u.f === this.opt.human && u.T === 'strike' && u.stance < 2 && u.o.k === 'idle' && !u.q.length) this.sortie(u, u.home.x, u.home.z, 2800);
       return;
     }
     if (u.st !== 'air') return;
@@ -58,6 +59,12 @@ export const airMixin = {
     if (u.o.k === 'move' && hyp(u.x - u.o.x, u.z - u.o.z) < 160 && u.q.length) this.done(u);
     let t = u.o.k === 'attack' ? u.o.t : null; if (!t && u.o.k !== 'move' && u.o.k !== 'idle' && u.o.k !== 'hold') { t = u.jt && this.valid(u.jt, u.f) && this.canHit(u, u.jt) ? u.jt : null; if (!t) t = this.jetPrey(u); }
     u.jt = t; if ((u.o.k === 'attack' || t) && !this.armed(u) || u.fuel <= 0 || u.o.k === 'idle' || u.o.k === 'hold' || u.o.k === 'retreat' || u.hp < u.max * .28) this.rtb(u);
+  },
+  /** aircraft of the player that stand idle fly out to help whoever is under fire */
+  sortie(u, x, z, R) {
+    if (this.trOn || (u.soT || 0) > this.t) return; u.soT = this.t + 3 + Math.random() * 3; let b = null, bs = 0; const look = e => { const t = e.hitBy; if (!t || t.dead || t.inn || !t.S || this.t - e.hitT > 8 || !this.hos(u.f, t.f) || !this.canHit(u, t) || t.S.mv > 2) return; const d = hyp(t.x - x, t.z - z); if (d > R) return; const s = (t.S.cost || 1500) * (e.isB ? 2 : 1) / (300 + d); if (s > bs) { bs = s; b = t; } };
+    for (const e of this.units) if (e.f === u.f && !e.dead) look(e); for (const e of this.F[u.f].blds) look(e); if (!b) return;
+    if (u.S.mv === 4) { u.o = { k: 'attack', t: b, x: b.x, z: b.z, auto: 1 }; this.wake(u); } else { const hx = u.hx, hz = u.hz; this.start(u, { k: 'amove', x: b.x, z: b.z }); u.gx = b.x; u.gz = b.z; u.q.push({ k: 'move', x: hx, z: hz, t: null }); }
   },
   jetPrey(u) { const a = u.W[0].w.air === 2, n = this.near(u.x, u.z, 420, this.Q3); let b = null, bs = 0; for (let i = 0; i < n; i++) { const e = this.Q3[i]; if (!this.hos(u.f, e.f) || e.f === 10 && a || this.t - e.seen[u.f] > 1.8 || !this.canHit(u, e)) continue; const s = e.S.cost / (120 + hyp(e.x - u.x, e.z - u.z)); if (s > bs) { bs = s; b = e; } } if (!a) { const m = this.nearB(u.x, u.z, 380, this.Q2); for (let i = 0; i < m; i++) { const e = this.Q2[i]; if (!this.hos(u.f, e.f) || !(e.known >> u.f & 1)) continue; const s = (e.S.def ? 1400 : 1000) / (140 + hyp(e.x - u.x, e.z - u.z)); if (s > bs) { bs = s; b = e; } } } return b; },
   rtb(u) {

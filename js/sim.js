@@ -355,6 +355,7 @@ export class Sim {
   see(e, f) { const fr = this.F[f].fr; for (let i = 0; i < fr.length; i++) e.seen[fr[i]] = this.t; }
   spotR(S, e) { let r = S.sight; if (e.S.stealth && this.t - e.fireT > 2.5) r *= .36; else if (e.S.cat === 'inf' && (e.wood || e.garr) && this.t - e.fireT > 2) r *= .62; return r; }
   /** structures only look around */
+  sonar(u) { const n = this.near(u.x, u.z, 330, this.Q3); for (let i = 0; i < n; i++) { const e = this.Q3[i]; if (e.S.mv === 2 && e.S.stealth && this.hos(u.f, e.f)) { e.sonar = this.t + 2; this.see(e, u.f); } } }
   watch(b) {
     const n = this.near(b.x, b.z, b.S.sight, this.Q3), f = b.f; for (let i = 0; i < n; i++) { const e = this.Q3[i]; if (this.hos(f, e.f)) { const d = hyp(e.x - b.x, e.z - b.z); if (d <= this.spotR(b.S, e)) this.see(e, f); } }
   }
@@ -386,7 +387,7 @@ export class Sim {
   }
   mask(f) { let m = 0; for (const q of this.F[f].fr) m |= 1 << q; return m; }
   usable(w, e) {
-    const S = e.S, fly = S.mv > 2 && !(e.st === 'park'); if (fly ? !w.air : w.air === 2) return 0; if (w.only === 'hard' && S.arm === 'inf' || w.only === 'inf' && S.arm !== 'inf') return 0; if (S.mv === 2 && S.stealth && w.dt !== 'tp' && w.k !== 'bomb' && this.t - e.fireT > 4) return 0;
+    const S = e.S, fly = S.mv > 2 && !(e.st === 'park'); if (fly ? !w.air : w.air === 2) return 0; if (w.only === 'hard' && S.arm === 'inf' || w.only === 'inf' && S.arm !== 'inf') return 0; if (S.mv === 2 && S.stealth && w.dt !== 'tp' && w.k !== 'bomb' && this.t - e.fireT > 8 && !(e.sonar > this.t)) return 0;
     const m = DM[w.dt][S.arm]; return m < .045 ? 0 : m;
   }
   rate(u, g, e, d) {
@@ -402,15 +403,16 @@ export class Sim {
     us = us.filter(u => !u.dead && !u.isB); if (!us.length) return;
     if (add) { for (const u of us) { if (u.o.k === 'idle' && !u.q.length) this.start(u, { k, x, z, t }); else u.q.push({ k, x, z, t }); } return; }
     for (const u of us) { u.q.length = 0; u.ch = null; u.halt = 0; if (u.pend) { u.pend.dead = true; u.pend = null; } }
+    if (k === 'retreat') { const J = us.filter(u => u.S.mv === 4); for (const u of J) if (u.st !== 'park') this.start(u, { k, x: u.x, z: u.z }); else u.o = { k: 'idle' }; us = us.filter(u => u.S.mv !== 4); if (!us.length) return; let cx = 0, cz = 0; for (const u of us) { cx += u.x; cz += u.z; } const b = this.shelter({ x: cx / us.length, z: cz / us.length, f: us[0].f }); x = b.x; z = b.z; }
     if ((k === 'move' || k === 'amove' || k === 'patrol' || k === 'retreat') && us.length > 1) this.march(us, k, x, z); else for (const u of us) this.start(u, { k, x, z, t });
   }
   /** group move: one path, everybody gets a slot in the formation */
   march(us, k, x, z) {
     const by = [[], [], []]; let cx = 0, cz = 0; for (const u of us) { cx += u.x; cz += u.z; } cx /= us.length; cz /= us.length;
     const a = Math.atan2(x - cx, z - cz), c = Math.cos(a), s = Math.sin(a), rank = u => u.S.arm === 'heavy' ? 0 : u.S.cat === 'veh' ? 1 : u.S.cat === 'inf' ? 2 : 3;
-    const L = us.slice().sort((p, q) => rank(p) - rank(q)), big = L.some(u => u.S.mv === 2), gap = big ? 38 : 13.5, cols = Math.max(2, Math.min(10, Math.round(Math.sqrt(L.length * 2.1)))); let slow = 1e9; for (const u of L) if (u.S.mv < 3) slow = Math.min(slow, u.S.spd);
+    const L = us.slice().sort((p, q) => rank(p) - rank(q)), cols = Math.max(2, Math.min(10, Math.round(Math.sqrt(L.length * 2.1)))); let slow = 1e9; for (const u of L) if (u.S.mv < 3) slow = Math.min(slow, u.S.spd);
     L.forEach((u, i) => {
-      const row = i / cols | 0, n = Math.min(cols, L.length - row * cols), col = (i % cols) - (n - 1) / 2, ox = col * gap, oz = -row * gap;
+      const gap = u.S.mv === 2 ? 38 : 13.5, row = i / cols | 0, n = Math.min(cols, L.length - row * cols), col = (i % cols) - (n - 1) / 2, ox = col * gap, oz = -row * gap;
       u.o = { k, x: clamp(x + ox * c + oz * s, 20, WS - 20), z: clamp(z - ox * s + oz * c, 20, WS - 20), gx: x, gz: z }; if (k === 'patrol') { u.o.x0 = u.x; u.o.z0 = u.z; } u.gs = k === 'amove' ? Math.max(slow * 1.12, u.S.spd * .7) : 0; if (u.garr) this.leave(u);
       if (u.S.mv < 3) by[u.S.mv].push(u); else { this.wake(u); u.gx = u.o.x; u.gz = u.o.z; }
     });
@@ -449,6 +451,7 @@ export class Sim {
   }
   done(u) {
     const o = u.o; if (o.k === 'patrol' && !u.q.length) { const x = o.x0, z = o.z0; o.x0 = o.x; o.z0 = o.z; o.x = x; o.z = z; this.go(u, x, z); return; }
+    if ((o.k === 'move' || o.k === 'amove' || o.k === 'retreat') && u.S.mv < 3 && hyp(u.x - o.x, u.z - o.z) > 170 && (o.try = (o.try || 0) + 1) < 7) { u.nop = 0; u.ghost = this.t + 5; this.go(u, o.x, o.z); return; }
     if (o.k === 'unload') this.unload(u); if (o.k === 'deploy') { this.deploy(u); if (u.dead) return; }
     u.path = null; u.hx = u.x; u.hz = u.z; u.gs = 0; u.ch = null; const n = u.q.shift(); if (n) this.start(u, n); else u.o = { k: 'idle' };
   }
@@ -456,7 +459,7 @@ export class Sim {
 
   think(u) {
     const S = u.S, o = u.o, now = this.t; u.wood = S.mv < 2 && this.world.flag[this.world.cell(u.x, u.z)] & F_WOOD ? 1 : 0;
-    if (u.W.length) this.scan(u); if (S.mv === 4) { this.jetThink(u); return; } if (u.T === 'truck') { this.truck(u); return; }
+    if (S.mv === 2) this.sonar(u); if (u.W.length) this.scan(u); if (S.mv === 3 && u.f === this.opt.human && o.k === 'idle' && u.stance < 2 && u.T !== 'trans' && !u.tg && u.hp > u.max * .5) this.sortie(u, u.hx, u.hz, 1300); if (S.mv === 4) { this.jetThink(u); return; } if (u.T === 'truck') { this.truck(u); return; }
     if (S.rep && (o.k === 'idle' || o.k === 'repair')) this.mend(u);
     if (u.wb) { const b = u.wb; if (b.dead || !this.hos(u.f, b.f) || hyp(b.x - u.x, b.z - u.z) > 26 + u.r) { u.wb = null; u.halt = 0; } else if (!u.tg || u.tg.isB) { let ok = 0; for (const g of u.W) if (this.usable(g.w, b)) { g.tgt = b; ok = 1; } if (ok) { u.tg = b; u.halt = 1; u.stuck = 0; if (o.k === 'move' || o.k === 'retreat' || o.k === 'attack') return; } else u.wb = null; } }
     const main = u.tg;
@@ -480,7 +483,7 @@ export class Sim {
       case 'attack': {
         const t = o.t; if (this.trOn || !this.valid(t, u.f) || !this.canHit(u, t)) { this.done(u); break; }
         let ok = false; for (const g of u.W) { if (!this.usable(g.w, t)) continue; const d = Math.max(0, hyp(t.x - u.x, t.z - u.z) - (t.isB ? t.r : 0)); if (d <= g.w.rng && d >= g.w.min && (g.w.art || g.w.k === 'arc' || this.los(u, t))) { g.tgt = t; ok = true; } }
-        if (ok) { u.halt = 1; u.tg = t; } else if (!u.garr) { u.halt = 0; const d = hyp(t.x - u.x, t.z - u.z); if (d < u.W[0].w.min) { const a = Math.atan2(u.x - t.x, u.z - t.z); if (!u.path && !u.pend) this.go(u, u.x + Math.sin(a) * 60, u.z + Math.cos(a) * 60); } else if (S.mv === 3) { u.gx = t.x; u.gz = t.z; } else if (now > u.chT || !u.path && !u.pend) { u.chT = now + 2.4; this.go(u, t.x, t.z); } }
+        if (ok) u.tg = t; if (ok && !(S.mv === 2 && u.W[0].w.k !== 'torp' && hyp(t.x - u.x, t.z - u.z) > u.W[0].w.rng * .85)) u.halt = 1; else if (!u.garr) { u.halt = 0; const d = hyp(t.x - u.x, t.z - u.z); if (d < u.W[0].w.min) { const a = Math.atan2(u.x - t.x, u.z - t.z); if (!u.path && !u.pend) this.go(u, u.x + Math.sin(a) * 60, u.z + Math.cos(a) * 60); } else if (S.mv === 3) { u.gx = t.x; u.gz = t.z; } else if (now > u.chT || !u.path && !u.pend) { u.chT = now + 2.4; this.go(u, t.x, t.z); } }
         break;
       }
       case 'fire': {                                                     // shell a point on the ground
@@ -510,7 +513,7 @@ export class Sim {
   /** is this target worth stopping for on the way to an order's goal? Long guns first come within reach of the goal, and nobody stops for aircraft passing over */
   holds(u, t) {
     const w = u.W[0].w, D = hyp(u.o.x - u.x, u.o.z - u.z), d = hyp(t.x - u.x, t.z - u.z); if (t.S.mv > 2 && t.st !== 'park') return D < 60 || w.air === 2 && (this.t * .2 + u.id * .37) % 1 < .3;
-    if (w.art || w.k === 'arc') return D < w.rng * .8 || d < w.rng * .4; return true;
+    if (u.S.mv === 2) return d < w.rng * .85; if (w.art || w.k === 'arc') return D < w.rng * .8 || d < w.rng * .4; return true;
   }
   canHit(u, t) { for (const g of u.W) if (this.usable(g.w, t)) return true; return false; }
 

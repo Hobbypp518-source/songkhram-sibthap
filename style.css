@@ -198,3 +198,6 @@ button:focus-visible{outline:2px solid var(--c);outline-offset:2px}
 }
 @media (max-height:470px) and (orientation:landscape){.two{gap:10px}.two .seg button{font-size:12px;padding:3px 2px;letter-spacing:-.02em}}
 .mob #place .ring{font-size:16px!important;white-space:nowrap}
+
+#sel .ros{display:none;position:absolute;left:0;bottom:calc(100% + 7px);gap:5px;padding:5px;max-width:100%;overflow-x:auto;background:rgba(14,13,17,.82);border-radius:14px;scrollbar-width:none;touch-action:pan-x}#sel.many .in{cursor:pointer}#sel.list .ros,.mob #sel.many .ros{display:flex}.mob #sel.more .ros{display:none}
+#sel .ros button{position:relative;flex:none;width:50px;height:42px;background:rgba(255,255,255,.1);border-radius:10px;overflow:hidden}#sel .ros canvas{width:42px;height:42px;display:block}#sel .ros b{position:absolute;right:4px;bottom:0;font:700 15px "Chakra Petch",sans-serif;text-shadow:0 0 4px #000,0 1px 2px #000}

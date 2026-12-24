@@ -70,9 +70,9 @@ export const nation = i => N[i] || MIL;
 export const DM = {
   //      infantry light heavy building defence air   ship
   sa: { inf: 1, light: .3, heavy: .05, bld: .09, def: .12, air: .5, ship: .04 },
-  ac: { inf: .85, light: 1, heavy: .18, bld: .4, def: .4, air: 1, ship: .3 },
+  ac: { inf: .85, light: 1, heavy: .18, bld: .4, def: .4, air: 1, ship: .6 },
   ke: { inf: .5, light: 1.1, heavy: 1, bld: .75, def: .8, air: .3, ship: .7 },
-  he: { inf: 1, light: .85, heavy: .5, bld: 1, def: .9, air: .2, ship: .7 },
+  he: { inf: 1, light: .85, heavy: .5, bld: 1, def: .9, air: .2, ship: .95 },
   at: { inf: .3, light: 1.15, heavy: 1.3, bld: .6, def: .85, air: .7, ship: .9 },
   aa: { inf: 0, light: .1, heavy: 0, bld: 0, def: 0, air: 1, ship: 0 },
   th: { inf: 1.5, light: .95, heavy: .65, bld: 1.35, def: 1.5, air: .2, ship: .5 },
@@ -112,9 +112,9 @@ export const WPN = {
   gau8: { nm: 'ปืน GAU-8 Avenger', dt: 'ke', k: 'gun', dmg: 24, cd: 1.1, n: 12, sd: .05, rng: 190, v: 520, air: 0, spl: 4, acc: .85, sup: .1, mv: 1, sz: 0, ammo: 6 },
   jdam: { nm: 'ระเบิดนำวิถี', dt: 'he', k: 'bomb', dmg: 290, cd: 1.2, n: 2, sd: .18, rng: 150, v: 60, air: 0, spl: 24, sca: 5, acc: 1, sup: .7, mv: 1, sz: 3, ammo: 3 },
   agm: { nm: 'ขีปนาวุธอากาศสู่พื้น', dt: 'at', k: 'msl', dmg: 220, cd: 1.6, rng: 210, v: 170, air: 0, spl: 7, acc: .95, mv: 1, sz: 2, ammo: 4, only: 'hard' },
-  nac: { nm: 'ปืนเรือ 57 มม.', dt: 'ac', k: 'gun', dmg: 24, cd: 1.5, n: 3, sd: .22, rng: 170, v: 420, air: 1, spl: 5, acc: .85, sup: .08, tur: 1, mv: 1, sz: 0 },
-  ssm: { nm: 'ขีปนาวุธต่อต้านเรือ', dt: 'at', k: 'msl', dmg: 230, cd: 15, n: 2, sd: .8, rng: 400, min: 40, v: 130, air: 0, spl: 8, acc: .92, mv: 1, sz: 2, only: 'hard' },
-  n127: { nm: 'ปืนเรือ 127 มม.', dt: 'he', k: 'arc', dmg: 84, cd: 3.2, rng: 330, min: 20, v: 190, air: 0, spl: 13, sca: 7, acc: 1, sup: .35, tur: 1, mv: 1, sz: 1 },
+  nac: { nm: 'ปืนเรือ 57 มม.', dt: 'ac', k: 'gun', dmg: 34, cd: 1.5, n: 3, sd: .22, rng: 170, v: 420, air: 1, spl: 5, acc: .85, sup: .08, tur: 1, mv: 1, sz: 0 },
+  ssm: { nm: 'ขีปนาวุธต่อต้านเรือ', dt: 'at', k: 'msl', dmg: 230, cd: 9, n: 2, sd: .8, rng: 400, min: 40, v: 130, air: 0, spl: 8, acc: .92, mv: 1, sz: 2, only: 'hard' },
+  n127: { nm: 'ปืนเรือ 127 มม.', dt: 'he', k: 'arc', dmg: 92, cd: 2.6, rng: 330, min: 20, v: 190, air: 0, spl: 13, sca: 7, acc: 1, sup: .35, tur: 1, mv: 1, sz: 1 },
   nsam: { nm: 'ขีปนาวุธป้องกันเรือ', dt: 'aa', k: 'msl', dmg: 170, cd: 4.2, rng: 360, v: 260, air: 2, spl: 8, acc: .88, mv: 1, sz: 1 },
   lacm: { nm: 'ขีปนาวุธร่อน', dt: 'he', k: 'msl', dmg: 300, cd: 26, n: 2, sd: 1, rng: 760, min: 150, v: 120, air: 0, spl: 20, acc: .97, mv: 1, sz: 3, art: 1, only: 'hard' },
   torp: { nm: 'ตอร์ปิโด', dt: 'tp', k: 'torp', dmg: 420, cd: 11, n: 2, sd: .9, rng: 230, v: 34, air: 0, spl: 8, acc: .95, mv: 1, sz: 3 },
@@ -152,7 +152,7 @@ export const UNITS = {
   strike: { n: 'เครื่องบินโจมตี', cat: 'air', mv: 4, arm: 'air', hp: 520, spd: 88, turn: .85, r: 7, alt: 70, sight: 220, cost: 1500, oil: 170, t: 25, pop: 3, from: 'airfield', tier: 3, w: ['jdam'], jet: 1, d: 'ทิ้งระเบิดใส่ฐาน สิ่งก่อสร้าง และกองยานเกราะ' },
 
   boat: { n: 'เรือเร็วโจมตี', cat: 'ship', mv: 2, arm: 'ship', hp: 900, spd: 19.5, acc: 6, turn: 0.91, r: 9, sight: 220, cost: 800, oil: 70, t: 16, pop: 2, from: 'naval', tier: 1, w: ['nac', 'ssm'], d: 'คุมน่านน้ำและยิงสนับสนุนชายฝั่ง' },
-  frigate: { n: 'เรือพิฆาต', cat: 'ship', mv: 2, arm: 'ship', hp: 2800, spd: 14.3, acc: 3.6, turn: 0.49, r: 16, sight: 300, cost: 2300, oil: 220, t: 34, pop: 5, from: 'naval', tier: 2, w: ['n127', 'nsam', 'lacm'], d: 'ป้อมปืนลอยน้ำ มีขีปนาวุธร่อนและระบบป้องกันภัยทางอากาศ' },
+  frigate: { n: 'เรือพิฆาต', cat: 'ship', mv: 2, arm: 'ship', hp: 2800, spd: 14.3, acc: 3.6, turn: 0.49, r: 16, sight: 300, cost: 2300, oil: 220, t: 34, pop: 5, from: 'naval', tier: 2, w: ['n127', 'nsam', 'lacm', 'ssm'], d: 'ป้อมปืนลอยน้ำ มีขีปนาวุธร่อนและระบบป้องกันภัยทางอากาศ' },
   sub: { n: 'เรือดำน้ำ', cat: 'ship', mv: 2, arm: 'ship', hp: 1100, spd: 12.3, acc: 3, turn: 0.59, r: 11, sight: 200, cost: 1700, oil: 170, t: 28, pop: 4, from: 'naval', tier: 3, w: ['torp', 'lacm'], stealth: 1, d: 'ล่าเรือจากใต้น้ำ และยิงขีปนาวุธร่อนใส่ฝั่ง' },
 };
 for (const k in UNITS) UNITS[k].id = k;

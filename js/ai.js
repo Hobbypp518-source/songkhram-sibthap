@@ -73,7 +73,7 @@ export class AI {
   plan(I, now) {
     const F = this.F, p = this.p, min = now / 60, v = { inf: 300, veh: 300, air: 500, ship: 900 }, mk = {}, dry = this.dry > now; for (const T in F.n) { const S = F.S[T], c = S.cat === 'art' ? 'veh' : S.cat; if (v[c] !== undefined) v[c] += F.n[T] * S.cost; }
     for (const b of F.blds) if (b.prog >= 1 && b.S.mk) { for (const q of b.q) if (q.T !== 'truck') v[b.S.mk] += F.S[q.T].cost; if (b.q.length < 2) mk[b.S.mk] = 1; }
-    const w = { inf: .34 * p.inf * (min < 4 ? 1.7 : 1) * (dry ? 3 : 1), veh: .5 * p.veh, air: .24 * p.air, ship: .1 * p.ship }; let b = null, bs = 0; for (const k in w) if (mk[k] && !(dry && k !== 'inf')) { const q = w[k] / v[k]; if (q > bs) { bs = q; b = k; } }
+    const w = { inf: .34 * p.inf * (min < 4 ? 1.7 : 1) * (dry ? 3 : 1), veh: .5 * p.veh, air: (this.s.opt.diff > 1 ? .22 : .15) * p.air, ship: .1 * p.ship }; let b = null, bs = 0; for (const k in w) if (mk[k] && !(dry && k !== 'inf')) { const q = w[k] / v[k]; if (q > bs) { bs = q; b = k; } }
     if (!b) return null; const T = this.choose(b, I); return T ? { T, t: now } : null;
   }
   /** choose a unit for a kind of factory, weighing taste against what is missing */
