@@ -40,7 +40,7 @@ export const powerMixin = {
       case 'emp': { this.late.push({ t: now + 1.6, k: 'emp', f, x, z, r: 100 }); break; }
       case 'cruise': mis(4, 'cruise', 560, 24, 5.5); break;
       case 'iskander': mis(3, 'isk', 760, 45, 5, .8); break;
-      case 'brahmos': mis(6, 'cruise', 520, 52, 2.6, .28); break;
+      case 'brahmos': mis(5, 'cruise', 430, 48, 2.6, .28); break;
       case 'scalp': { const m = this.nearB(x, z, 140, this.Q2), L = this.Q2.slice(0, m).filter(q => this.hos(f, q.f)).sort((p, q) => (q.S.cost || 3000) - (p.S.cost || 3000)); for (let i = 0; i < 5; i++) { const t = L.length ? L[i % L.length] : { x: x + (rnd() - .5) * 90, z: z + (rnd() - .5) * 90 }; this.late.push({ t: now + i * .4, k: 'sh', w: 'cruise', f, dmg: 900, x: t.x, z: t.z, x0: b.x, z0: b.z, T: 5 }); } break; }
       case 'swarm': for (let i = 0; i < 24; i++) this.late.push({ t: now + .3 + i * .12, k: 'swarm', f, x, z, r: 150, x0: b.x + (rnd() - .5) * 60, z0: b.z + (rnd() - .5) * 60 }); break;
       case 'aegis': { const n = this.near(x, z, 150, this.Q3); for (let i = 0; i < n; i++) if (this.ally(this.Q3[i].f, f)) this.Q3[i].tAegis = now + 25; const m = this.nearB(x, z, 150, this.Q2); for (let i = 0; i < m; i++) if (this.ally(this.Q2[i].f, f)) this.Q2[i].tAegis = now + 25; break; }

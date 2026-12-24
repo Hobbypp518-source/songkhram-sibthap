@@ -411,7 +411,7 @@ export class Sim {
     const L = us.slice().sort((p, q) => rank(p) - rank(q)), big = L.some(u => u.S.mv === 2), gap = big ? 38 : 13.5, cols = Math.max(2, Math.min(10, Math.round(Math.sqrt(L.length * 2.1)))); let slow = 1e9; for (const u of L) if (u.S.mv < 3) slow = Math.min(slow, u.S.spd);
     L.forEach((u, i) => {
       const row = i / cols | 0, n = Math.min(cols, L.length - row * cols), col = (i % cols) - (n - 1) / 2, ox = col * gap, oz = -row * gap;
-      u.o = { k, x: clamp(x + ox * c + oz * s, 20, WS - 20), z: clamp(z - ox * s + oz * c, 20, WS - 20), gx: x, gz: z }; if (k === 'patrol') { u.o.x0 = u.x; u.o.z0 = u.z; } u.gs = k === 'amove' ? slow * 1.12 : 0; if (u.garr) this.leave(u);
+      u.o = { k, x: clamp(x + ox * c + oz * s, 20, WS - 20), z: clamp(z - ox * s + oz * c, 20, WS - 20), gx: x, gz: z }; if (k === 'patrol') { u.o.x0 = u.x; u.o.z0 = u.z; } u.gs = k === 'amove' ? Math.max(slow * 1.12, u.S.spd * .7) : 0; if (u.garr) this.leave(u);
       if (u.S.mv < 3) by[u.S.mv].push(u); else { this.wake(u); u.gx = u.o.x; u.gz = u.o.z; }
     });
     by.forEach((G, m) => {
@@ -471,8 +471,8 @@ export class Sim {
         break;
       }
       case 'amove': case 'patrol': {
-        if (main && !(main.isB && !main.S.def && u.T !== 'mbt' && o.k === 'patrol')) { u.halt = 1; u.ch = null; break; }
-        const foe = u.foe; if (foe && S.mv !== 3 && !S.w[0].art && u.fd < u.rmax * 1.35 && this.canHit(u, foe)) { if (u.ch !== foe && now > u.chT) { u.ch = foe; u.chT = now + 6; this.go(u, foe.x, foe.z); break; } if (u.ch === foe && now < u.chT) { u.halt = 0; break; } }
+        if (main && (main === u.wb || this.holds(u, main)) && !(main.isB && !main.S.def && u.T !== 'mbt' && o.k === 'patrol')) { u.halt = 1; u.ch = null; break; }
+        const foe = u.foe; if (foe && foe.S.mv < 3 && S.mv !== 3 && !S.w[0].art && u.fd < u.rmax * 1.35 && this.canHit(u, foe)) { if (u.ch !== foe && now > u.chT) { u.ch = foe; u.chT = now + 6; this.go(u, foe.x, foe.z); break; } if (u.ch === foe && now < u.chT) { u.halt = 0; break; } }
         if (u.ch) { u.ch = null; this.go(u, o.x, o.z); } u.halt = 0;
         if (S.mv < 3 && !u.path && !u.pend && !(u.wp && !u.wp.dead && this.nav.cur === u.wp) && !this.nav.q.includes(u.wp)) { if (hyp(u.x - o.x, u.z - o.z) < 20 || u.nop > 2) this.done(u); else this.go(u, o.x, o.z); }
         break;
@@ -498,14 +498,19 @@ export class Sim {
       }
       case 'repair': if (!u.rt) this.done(u); break;
       case 'move': if (S.mv < 3 && S.cat !== 'sup' && u.stance < 2) {           // under way to somewhere: answer foes ahead, but keep going when leaving them behind
-        if (main && !main.isB || main && main.S.def && !main.S.wall) { const ax = u.gx - u.x, az = u.gz - u.z, bx = main.x - u.x, bz = main.z - u.z, l = hyp(ax, az) * hyp(bx, bz) || 1; if ((ax * bx + az * bz) / l > -.2 || hyp(ax, az) < 40) { u.halt = 1; break; } } u.halt = 0; }
+        if (main && (!main.isB || main.S.def && !main.S.wall) && this.holds(u, main)) { const ax = u.gx - u.x, az = u.gz - u.z, bx = main.x - u.x, bz = main.z - u.z, l = hyp(ax, az) * hyp(bx, bz) || 1; if ((ax * bx + az * bz) / l > -.2 || hyp(ax, az) < 40) { u.halt = 1; break; } } u.halt = 0; }
       // falls through
       case 'retreat': case 'unload': case 'deploy': if (S.mv < 3 && !u.path && !u.pend && this.nav.cur !== u.wp && !this.nav.q.includes(u.wp)) { if (hyp(u.x - u.gx, u.z - u.gz) < 14 || u.nop > 2) this.done(u); else this.go(u, u.gx, u.gz); } break;
     }
     // notice when a mover makes no headway
-    if (u.path && !u.halt) { const m = hyp(u.x - u.lx, u.z - u.lz); if (m < S.spd * .1) { if (++u.stuck > 5) { u.stuck = 0; const d = hyp(u.x - u.gx, u.z - u.gz); if (d < 34 || ++u.rep > 5) { u.rep = 0; u.path = null; if (o.k !== 'attack') this.done(u); } else this.go(u, u.gx, u.gz); } } else { u.stuck = 0; if (m > S.spd * .3) u.rep = 0; } } u.lx = u.x; u.lz = u.z;
+    if (u.path && !u.halt) { const m = hyp(u.x - u.lx, u.z - u.lz); if (m < S.spd * .1) { if (++u.stuck > 5) { u.stuck = 0; const d = hyp(u.x - u.gx, u.z - u.gz); if (d > 120 && u.rep >= 2 && (o.k === 'move' || o.k === 'amove' || o.k === 'retreat')) { u.rep = 0; u.ghost = this.t + 5; this.go(u, u.gx, u.gz); } else if (d < 34 || ++u.rep > 5) { u.rep = 0; u.path = null; if (o.k !== 'attack') this.done(u); } else this.go(u, u.gx, u.gz); } } else { u.stuck = 0; if (m > S.spd * .3) u.rep = 0; } } u.lx = u.x; u.lz = u.z;
     // digging in
     if (S.cat === 'inf') { if (!u.path && !u.garr && u.v < .5) { u.stillT += .42; if (u.stillT > 10) u.dig = Math.min(1, u.dig + .06); } else { u.stillT = 0; u.dig = 0; } }
+  }
+  /** is this target worth stopping for on the way to an order's goal? Long guns first come within reach of the goal, and nobody stops for aircraft passing over */
+  holds(u, t) {
+    const w = u.W[0].w, D = hyp(u.o.x - u.x, u.o.z - u.z), d = hyp(t.x - u.x, t.z - u.z); if (t.S.mv > 2 && t.st !== 'park') return D < 60 || w.air === 2 && (this.t * .2 + u.id * .37) % 1 < .3;
+    if (w.art || w.k === 'arc') return D < w.rng * .8 || d < w.rng * .4; return true;
   }
   canHit(u, t) { for (const g of u.W) if (this.usable(g.w, t)) return true; return false; }
 
@@ -573,7 +578,7 @@ export class Sim {
     const S = u.S, w = this.world, m = S.mv, c = w.cell(u.x, u.z), fl = w.flag[c];
     const rr = u.r + (m === 2 ? 18 : 6), n = this.near(u.x, u.z, rr + 4, this.Q4); let sx = 0, sz = 0;
     for (let i = 0; i < n; i++) {
-      const e = this.Q4[i]; if (e === u || e.S.mv > 2 || e.garr || e.drop > 0) continue; const R = u.r + e.r + (m === 0 && e.S.mv === 0 ? -1.5 : 0), dx = u.x - e.x, dz = u.z - e.z; let q = dx * dx + dz * dz; if (q >= R * R) continue; q = Math.sqrt(q);
+      const e = this.Q4[i]; if (e === u || e.S.mv > 2 || e.garr || e.drop > 0 || u.ghost > this.t && !this.hos(u.f, e.f)) continue; const R = u.r + e.r + (m === 0 && e.S.mv === 0 ? -1.5 : 0), dx = u.x - e.x, dz = u.z - e.z; let q = dx * dx + dz * dz; if (q >= R * R) continue; q = Math.sqrt(q);
       if (m && e.S.mv === 0) { if (S.arm === 'heavy' && u.v > 4 && this.hos(u.f, e.f) && q < R * .55) this.hurt(e, 26 * dt, null, u); if (!this.hos(u.f, e.f)) continue; }
       const k = (R - q) * (e.S.mv > m ? 1 : e.v > .5 || !want ? .55 : .3), ix = q > .01 ? dx / q : Math.sin(u.id), iz = q > .01 ? dz / q : Math.cos(u.id); sx += ix * k; sz += iz * k;
     }
