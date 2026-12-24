@@ -52,13 +52,16 @@ export const powerMixin = {
 
   launch(b, x, z) {
     if (this.trOn) return 'ยิงไม่ได้ระหว่างพักรบ'; if (!b.S.silo || b.charge < b.S.silo || b.dead) return 'ยังชาร์จไม่เสร็จ'; b.charge = 0; const T = 15;
-    this.fall('nuke', b.f, 5200, x, z, b.x, b.z, b.y + 8, T, true); this.ev.push({ e: 'nukeup', b, x, z, T }); this.say(-1, 'nuke', nation(b.f).n + ' ยิงขีปนาวุธนิวเคลียร์แล้ว', { x, z }, b.f); for (let i = 0; i < NF; i++) if (i !== b.f) this.angry(i, b.f, 14); return '';
+    this.fall('nuke', b.f, 5700, x, z, b.x, b.z, b.y + 8, T, true); this.ev.push({ e: 'nukeup', b, x, z, T }); this.say(-1, 'nuke', nation(b.f).n + ' ยิงขีปนาวุธนิวเคลียร์แล้ว', { x, z }, b.f); for (let i = 0; i < NF; i++) if (i !== b.f) this.angry(i, b.f, 14); return '';
   },
+  /** what stands in the way of a strike on a place: nations we are at peace with, and domes that can answer */
+  strike(f, x, z, r) { const pals = new Set(), foes = new Set(); let dome = 0; for (const b of this.blds) { if (b.dead || b.f === f || b.f >= NF) continue; const d = hyp(b.x - x, b.z - z); if (d < r && !b.S.wall) (this.rel[f * (NF + 1) + b.f] ? pals : foes).add(b.f); if (b.S.dome && b.prog >= 1 && d < b.S.dome && b.charge >= ICOST.pnuke) dome++; } return { pals: [...pals], foes: [...foes], dome }; },
+  declare(f, g) { this.setRel(f, g, 0); for (const [a, b] of [[f, g], [g, f]]) if (this.F[a].truce) delete this.F[a].truce[b]; this.angry(g, f, 45); },
   /** a defence dome of the other side spends shots to stop a weapon called in by a commander */
   cover(f, x, z, cost) { for (const b of this.blds) if (b.S.dome && !b.dead && b.prog >= 1 && !(b.tEmp > this.t) && b.charge >= cost && this.hos(b.f, f) && hyp(b.x - x, b.z - z) < b.S.dome) { b.charge -= cost; b.fireT = this.t; if (b.f === this.opt.human && this.t - (this.icT || -99) > 12) { this.icT = this.t; this.say(b.f, 'icept', 'โดมกำลังสกัดอาวุธของ' + nation(f).n, b, f); } return b; } return null; },
   icept(p) {
-    const b = this.cover(p.f, p.x1, p.z1, ICOST[p.w.id] || 1); if (!b) return false; const q = p.t / p.T; let y = p.y0 + (p.y1 - p.y0) * q; if (p.k === 'arc') y += .96 * p.d * q * (1 - q); else if (p.k === 'bomb') y = p.y0 * (1 - q * q) + p.y1 * q * q; else y += 4 * (p.w.dr ? 40 : Math.min(620, p.d * .3 + 60)) * q * (1 - q);
-    this.ev.push({ e: 'icept', b, x: p.x0 + (p.x1 - p.x0) * q, y, z: p.z0 + (p.z1 - p.z0) * q, sz: p.w.sz }); return true;
+    const nk = p.w.id === 'pnuke', b = this.cover(p.f, p.x1, p.z1, ICOST[p.w.id] || 1); if (!b) return false; let stop = true; if (nk) { stop = !!this.cover(p.f, p.x1, p.z1, ICOST.pnuke); if (!stop) p.dmg *= .5; this.say(p.f, 'nukeres', stop ? `นิวเคลียร์ถูกสกัด\nโดม 2 หลังของ${nation(b.f).n}ยิงสกัดไว้ได้หมด ทำลายโดมก่อนแล้วยิงใหม่` : `โดมของ${nation(b.f).n}สกัดได้บางส่วน\nแรงระเบิดเหลือครึ่งเดียว`, b, b.f); } const q = p.t / p.T; let y = p.y0 + (p.y1 - p.y0) * q; if (p.k === 'arc') y += .96 * p.d * q * (1 - q); else if (p.k === 'bomb') y = p.y0 * (1 - q * q) + p.y1 * q * q; else y += 4 * (p.w.dr ? 40 : Math.min(620, p.d * .3 + 60)) * q * (1 - q);
+    this.ev.push({ e: 'icept', b, x: p.x0 + (p.x1 - p.x0) * q, y, z: p.z0 + (p.z1 - p.z0) * q, sz: nk ? 4 : p.w.sz }); return stop;
   },
   /** something that falls on a point without a shooter */
   fall(wn, f, dmg, x, z, x0, z0, y0, T, quiet) {

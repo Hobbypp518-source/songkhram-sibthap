@@ -95,7 +95,7 @@ export class Sim {
   setRel(a, b, v) { this.rel[a * (NF + 1) + b] = v; this.rel[b * (NF + 1) + a] = v; this.friends(); }
   /** the world government stops all fighting for a while */
   truceStep() {
-    const t = this.t; if (!this.trOn) { if (!this.truceAt) return; if (!this.trW && t > this.truceAt - 30) { this.trW = 1; this.say(-1, 'gov', 'รัฐบาลโลกเตรียมประกาศพักรบ\nอีก 30 วินาทีทุกชาติต้องหยุดยิง'); } if (t < this.truceAt) return;
+    const t = this.t; if (!this.trOn) { if (!this.truceAt) return; if (!this.trW && t > this.truceAt - 30) { this.trW = 1; this.say(-1, 'gov', 'รัฐบาลโลกเตรียมประกาศพักรบ\nอีก 30 วินาทีทุกชาติต้องหยุดยิง'); } if (t < this.truceAt || this.proj.some(p => p.w.id === 'pnuke')) return;
       this.trOn = 1; this.trW = 0; this.peace = t + TRUCE_LEN; this.say(-1, 'gov', 'ประกาศจากรัฐบาลโลก: พักรบ 5 นาที\nทุกชาติหยุดยิง สร้างฐานและเตรียมกองทัพได้ตามปกติ');
       for (const u of this.units) { u.wb = null; u.tg = null; u.ch = null; for (const g of u.W) { g.tgt = null; g.left = 0; } if (u.o.k === 'attack' || u.o.k === 'fire') { u.q.length = 0; this.start(u, { k: 'stop' }); } } for (const F of this.F) if (F.ai && (!F.human || F.auto)) F.ai.standDown(t); return; }
     if (!this.trW && t > this.peace - 60) { this.trW = 1; this.say(-1, 'gov', 'อีก 1 นาทีจะหมดเวลาพักรบ\nเตรียมกองทัพให้พร้อม'); } if (t < this.peace) return;
@@ -638,7 +638,7 @@ export class Sim {
     for (let i = 0; i < P.length; i++) {
       const p = P[i]; p.t += dt; const t = p.tgt; if (t && (p.k === 'msl' || p.k === 'torp')) { if (!t.dead) { p.x1 = t.x; p.z1 = t.z; p.y1 = t.S.mv > 2 ? t.y : t.y + (t.isB ? 4 : 1.4); } else p.tgt = null; }
       if (p.hi && !p.ck && p.t > p.T - Math.min(.9, p.T * .4)) { p.ck = 1; if (this.icept(p)) continue; }
-      if (p.t < p.T) { P[n++] = p; continue; } this.land(p);
+      if (p.t < p.T) { P[n++] = p; continue; } { const K = p.w.id === 'pnuke' && p.f < NF ? this.F[p.f].stat : null, a = K ? K.bk : 0, c = K ? K.kill : 0; this.land(p); if (K) this.say(p.f, 'nukeres', `นิวเคลียร์ระเบิดแล้ว\nทำลายสิ่งก่อสร้าง ${K.bk - a} หลัง และข้าศึก ${K.kill - c} หน่วย`, { x: p.x1, z: p.z1 }, p.f); }
     }
     P.length = n;
   }
