@@ -41,6 +41,8 @@ class Bld {
   }
 }
 
+/** units one building can make at the same time; share of the listed time a unit takes */
+const MAXQ = 40, FAST = .5;
 const TRUCE_AT = 600, TRUCE_LEN = 300;
 export class Sim {
   constructor(opt = {}) {
@@ -71,7 +73,7 @@ export class Sim {
     const S = {}, B = {};
     for (const id in UNITS) {
       const u = UNITS[id], c = u.cat === 'sup' ? 'veh' : u.cat, s = { ...u };
-      s.hp = Math.round(u.hp * mul('hp', c)); s.spd = u.spd * mul('spd', c); s.sight = u.sight * sg; s.t = u.t * ((m.time && m.time[c]) || 1);
+      s.hp = Math.round(u.hp * mul('hp', c)); s.spd = u.spd * mul('spd', c); s.sight = u.sight * sg; s.t = u.t * FAST * ((m.time && m.time[c]) || 1);
       s.cost = Math.round(u.cost * ((m.cost && m.cost[c]) || 1) * ((m.only && m.only[id]) || 1) / 10) * 10; s.name = F.D.names[id] || u.n;
       s.w = ((SWAP[F.D.id] && SWAP[F.D.id][id]) || u.w).map(k => gun(k, c)); s.acc = u.acc || 20; s.turn = u.turn || 6; s.pr = u.cat === 'sup' ? .7 : 1; s.g = c; S[id] = s;
     }
@@ -229,7 +231,7 @@ export class Sim {
   /** queue a unit; returns '' or the reason why not */
   train(f, T, at) {
     const F = this.F[f], S = F.S[T], lock = this.locked(F, S, T); if (lock) return lock; const c = this.price(F, T); if (F.money < c) return 'งบประมาณไม่พอ'; if (F.oil < S.oil) return 'น้ำมันไม่พอ';
-    let b = at && at.T === S.from && at.prog >= 1 ? at : null; if (!b) for (const q of F.blds) if (q.T === S.from && q.prog >= 1 && q.q.length < 9 && (!b || this.qt(q) < this.qt(b))) b = q; if (!b || b.q.length >= 9) return 'คิวผลิตเต็ม';
+    let b = at && at.T === S.from && at.prog >= 1 ? at : null; if (!b) for (const q of F.blds) if (q.T === S.from && q.prog >= 1 && q.q.length < MAXQ && (!b || q.q.length < b.q.length)) b = q; if (!b || b.q.length >= MAXQ) return 'โรงงานกำลังผลิตเต็มที่แล้ว';
     F.money -= c; F.oil -= S.oil; b.q.push({ T, t: 0, c, o: S.oil }); return '';
   }
   qt(b) { let s = 0; for (const q of b.q) s += this.F[b.f].S[q.T].t - q.t; return s; }
@@ -267,10 +269,13 @@ export class Sim {
       if (b.S.aura || b.T === 'hq') this.aura(b);
     }
     if (b.W.length) this.fight(b, dt * (F.pw < 1 && b.S.pw < 0 ? .5 : 1));
+    // everything that was ordered is built side by side; only the population limit makes a unit wait
     if (b.q.length) {
-      const q = b.q[0], S = F.S[q.T];
-      if (q.t === 0 && F.pop + S.pop > F.popMax) { b.full = 1; return; } b.full = 0;
-      q.t += dt * F.pw * F.boost; if (q.t >= S.t) { if (this.birth(b, q.T)) b.q.shift(); else q.t = S.t; }
+      b.full = 0; let rs = -1; for (let i = 0; i < b.q.length; i++) {
+        const q = b.q[i], S = F.S[q.T];
+        if (q.t === 0) { if (rs < 0) { rs = 0; for (const o of F.blds) for (const p of o.q) if (p.t > 0) rs += F.S[p.T].pop; } if (F.pop + rs + S.pop > F.popMax) { b.full = 1; continue; } rs += S.pop; }
+        q.t += dt * F.pw * F.boost; if (q.t >= S.t) { if (this.birth(b, q.T)) { b.q.splice(i--, 1); if (rs >= 0) rs -= S.pop; } else q.t = S.t; }
+      }
     }
     if (b.res) { b.resT += dt * F.pw * F.boost; if (b.resT >= TECH[b.res].t) { F.tech.add(b.res); this.stats(F); for (const q of F.blds) q.S = F.B[q.T]; this.say(F.i, 'tech', 'วิจัยสำเร็จ: ' + TECH[b.res].n, b); b.res = null; } }
     if (b.S.silo) { if (b.charge < b.S.silo) { b.charge += dt * F.pw; if (b.charge >= b.S.silo) { this.say(F.i, 'silo', 'ขีปนาวุธนิวเคลียร์พร้อมยิง', b); this.ev.push({ e: 'siloready', b }); } } }

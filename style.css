@@ -211,3 +211,5 @@ button:focus-visible{outline:2px solid var(--c);outline-offset:2px}
 #hud.mob #pows{bottom:calc(185px + var(--sb))}@media (max-height:470px){#hud.mob #pows{bottom:calc(8px + var(--sb));right:calc(153px + var(--sr))}#hud.mob.pw #sel{display:none!important}}
 @media (orientation:portrait) and (max-width:760px){#hud.mob #sel{bottom:calc(185px + var(--sb))}#hud.mob.arm #arms{bottom:calc(318px + var(--sb));left:10px;right:10px;grid-template-columns:repeat(5,minmax(0,1fr))}#hud.mob.pw #sel{display:none!important}}
 #hud:not(.mob) #bmore,#hud:not(.mob) #mg{display:none!important}
+
+#sel .qu b{position:absolute;right:3px;bottom:5px;font:700 15px "Chakra Petch",sans-serif;text-shadow:0 0 4px #000,0 1px 2px #000}
