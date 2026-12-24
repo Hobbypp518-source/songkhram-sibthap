@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>สงครามสิบทัพ</title>
+<meta name="claude:search" content="เกมวางแผนการรบ RTS ภาษาไทยแบบ 3 มิติบนทวีปโลกเปิดขนาด 6 กิโลเมตร สิบชาติรบกันพร้อมกันด้วยรถถัง เครื่องบิน เรือรบ และทหารราบรุ่นปัจจุบัน สร้างฐาน ผลิตกองทัพ ยึดเมืองและบ่อน้ำมัน ทำสัญญาพันธมิตร ใช้พลังสนับสนุน หรือขับรถถังเองจากมุมมองหลังตัวรถ เล่นได้ทั้งเมาส์ คีย์บอร์ด และหน้าจอสัมผัส">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0d100c">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="hud" hidden></div>
+
+<main id="menu">
+  <div class="art"></div>
+  <header>
+    <h1>สงครามสิบทัพ</h1>
+    <p>สิบชาติ หนึ่งทวีป รบกันพร้อมกันทั้งบก ทะเล และอากาศ</p>
+  </header>
+  <section class="pick" aria-label="เลือกชาติ">
+    <h2>เลือกชาติของคุณ</h2>
+    <div id="nations" role="radiogroup"></div>
+    <article id="nat"></article>
+  </section>
+  <section class="opts">
+    <h2>รูปแบบสงคราม</h2>
+    <div id="modes" class="seg"></div>
+    <h2>ความเก่งของศัตรู</h2>
+    <div id="diffs" class="seg"></div>
+    <div class="two">
+      <div><h2>ขนาดกองทัพ</h2><div id="pops" class="seg"></div></div>
+      <div><h2>แผนที่</h2><div id="maps" class="seg"></div></div>
+    </div>
+    <p id="hint"></p>
+  </section>
+  <footer>
+    <button id="go" class="big" disabled>กำลังเตรียมเกม</button>
+    <button id="cont" class="alt" hidden>เล่นต่อจากที่บันทึก</button>
+    <button id="watch" class="alt" disabled>ชม AI รบกัน</button>
+    <button id="opt" class="alt" disabled>ตั้งค่า</button>
+    <button id="how" class="alt" disabled>วิธีเล่น</button>
+  </footer>
+</main>
+
+<div id="load" hidden><div><b id="ltx">กำลังโหลด</b><i><u id="lbar"></u></i><p id="ltip"></p></div></div>
+<div id="modal" hidden></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
