@@ -17,7 +17,8 @@
 - `js/data.js` ตัวเลขทั้งหมด: ชาติ หน่วย อาวุธ (`nm` ชื่อ, `n` จำนวนนัด) สิ่งก่อสร้าง ความยาก
 - `js/sim.js` กติกาเกม 20 ครั้งต่อวินาที ไม่ยุ่งกับภาพ รันใน Node ได้; `js/air.js` อากาศยาน, `js/powers.js` พลังสนับสนุน โดม นิวเคลียร์, `js/ai.js` ผู้บัญชาการ AI, `js/nav.js` หาเส้นทาง, `js/map.js` สร้างโลก, `js/save.js` เซฟ
 - `js/hud.js` หน้าจอ, `js/input.js` เมาส์ นิ้ว คีย์บอร์ด, `js/main.js` เมนู ตั้งค่า, `js/offline.js` ออฟไลน์, `js/full.js` เต็มจอ
-- `js/gfx.js` `terrain.js` `batch.js` `view.js` `fx.js` `tex.js` `models.js` `bases.js` `town.js` ภาพและโมเดล
+- `js/gfx.js` `terrain.js` `batch.js` `view.js` `fx.js` `tex.js` `models.js` `bases.js` `town.js` ภาพและโมเดล; `js/glow.js` วงแสงไฟบนพื้นตอนกลางคืน (เสาไฟ ฐาน ไฟหน้ารถ)
+- เงานุ่มตามระยะ (`SOFT`) มีเฉพาะ high/ultra; mid เปิดเงาซอกมุม 6 จุด และ `adapt` ปิดให้เองเมื่อช้ากว่า 44 fps; ทิศดวงอาทิตย์หมุนตามกล้องบ้านของผู้เล่น (`sunYaw`)
 - `style.css` มือถือใช้คลาส `mob` บน `#hud` แยกจากหน้าจอคอม
 
 ## ทดสอบ
@@ -27,7 +28,7 @@
 - `tests/play.mjs` เมาส์ 18 ข้อ, `tests/touch.mjs` นิ้ว 12 ข้อ, `tests/arm.mjs l|p|d` เลือกเหล่าทัพ
 - `tests/offline.mjs` ตัดเน็ตแล้วเล่น เปิดเซิร์ฟเวอร์เอง ต้องปิด serve ก่อน
 - `tests/feat.mjs` โดม กำแพง ทหารช่าง พักรบ, `tests/prod.mjs` การผลิต, `tests/fair.mjs` ความสมดุล, `tests/war.mjs min=10 seed=7 every=5 q=1` สงคราม AI
-- ข้อที่ FAIL ได้โดยไม่ใช่บั๊ก เพราะกติกาเปลี่ยนไปแล้ว: feat: thunder (ขึ้นกับดวง), swarm, stops a nuke, ring built; prod: population limit holds, jets wait, save keeps production
+- ข้อที่ FAIL ได้โดยไม่ใช่บั๊ก เพราะกติกาเปลี่ยนไปแล้ว: feat: thunder (ขึ้นกับดวง), swarm, stops a nuke, ring built; prod: population limit holds, jets wait, save keeps production; arm d: infantry only, plus armour, ships only (ลำดับปุ่มเลื่อนเพราะเพิ่มปุ่มกองทัพทั้งหมด)
 - เพิ่ม `?dbg` ใน URL จะได้ `window.__g` (G เกม, H หน้าจอ, I การควบคุม) และ `?q=low|mid|high|ultra` เลือกคุณภาพภาพ
 
 ## สิ่งที่ผู้ใช้ชอบและตกลงแล้ว

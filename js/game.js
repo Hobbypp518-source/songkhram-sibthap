@@ -7,6 +7,7 @@ import { Gfx, U, detailTexture } from './gfx.js';
 import { Terrain } from './terrain.js';
 import { Town } from './town.js';
 import { Fx } from './fx.js';
+import { Glow } from './glow.js';
 import { View } from './view.js';
 import { Batch, unitMats } from './batch.js';
 import { unitGeo, miscGeo } from './models.js';
@@ -23,8 +24,8 @@ export class Game {
     const o = this.opt, w = new World(o.seed || 7); let n = 0; say('สำรวจภูมิประเทศ', .02); await wait(); for (const [t, k] of w.build()) { say(t, k * .5); await wait(); }
     say('เคลื่อนพลเข้าที่ตั้ง', .55); await wait(); this.sim = o.save ? new Sim({ ...o.save.opt, world: w, blank: true }).restore(o.save) : new Sim({ ...o, world: w });
     this.h = this.sim.opt.human; say('ติดตั้งระบบภาพ', .62); await wait(); if (!this.gfx) this.gfx = new Gfx(this.canvas, o.quality); const g = this.gfx, q = g.q; if (!U.tD.value) U.tD.value = detailTexture(q.tree < .6 ? 256 : 512);
-    await loadTex(g, k => say('เตรียมพื้นผิวสนามรบ', .62 + k * .08)); say('ปูพื้นโลก', .7); await wait(); this.ter = new Terrain(g, w, q); for (const b of this.sim.blds) { const c = b.cells, N = 768; this.ter.touch([c[0] % N - 2, (c[0] / N | 0) - 2, c[c.length - 1] % N + 3, (c[c.length - 1] / N | 0) + 3], true); } for (const t of [this.ter.tN, this.ter.tM, this.ter.tS]) t.clearUpdateRanges(); say('ลงเมืองและป้อมปราการ', .84); await wait(); this.town = new Town(g, this.sim, q); this.fx = new Fx(g, this.sim, q); this.view = new View(g, this.sim, this.ter, this.town, this.fx, q); say('ตรวจความพร้อมรบ', .92); await wait();
-    g.day = o.day === undefined ? 9 : o.day; this.dayRun = o.dayRun !== 0; this.nextW = 200 + Math.random() * 200; g.weather = 'clear'; this.sim.ev.length = 0; const b = this.h >= 0 ? this.sim.F[this.h].hq || w.bases[this.h] : { x: WS / 2, z: WS / 2 }; const c = this.cam; c.x = c.tx = b.x; c.z = c.tz = b.z; if (this.h >= 0 && w.bases[this.h]) c.yaw = c.tyaw = w.bases[this.h].yaw + Math.PI; this.look(0); this.draw(0, .016); say('พร้อมรบ', 1); await wait();
+    await loadTex(g, k => say('เตรียมพื้นผิวสนามรบ', .62 + k * .08)); say('ปูพื้นโลก', .7); await wait(); this.ter = new Terrain(g, w, q); for (const b of this.sim.blds) { const c = b.cells, N = 768; this.ter.touch([c[0] % N - 2, (c[0] / N | 0) - 2, c[c.length - 1] % N + 3, (c[c.length - 1] / N | 0) + 3], true); } for (const t of [this.ter.tN, this.ter.tM, this.ter.tS]) t.clearUpdateRanges(); say('ลงเมืองและป้อมปราการ', .84); await wait(); this.town = new Town(g, this.sim, q); this.fx = new Fx(g, this.sim, q); this.fx.glow = this.town.glow = new Glow(g, this.ter.tM); this.view = new View(g, this.sim, this.ter, this.town, this.fx, q); say('ตรวจความพร้อมรบ', .92); await wait();
+    g.day = o.day === undefined ? 9 : o.day; this.dayRun = o.dayRun !== 0; this.nextW = 200 + Math.random() * 200; g.weather = 'clear'; this.sim.ev.length = 0; const b = this.h >= 0 ? this.sim.F[this.h].hq || w.bases[this.h] : { x: WS / 2, z: WS / 2 }; const c = this.cam; c.x = c.tx = b.x; c.z = c.tz = b.z; if (this.h >= 0 && w.bases[this.h]) c.yaw = c.tyaw = w.bases[this.h].yaw + Math.PI; g.sunYaw = c.yaw; this.look(0); this.draw(0, .016); say('พร้อมรบ', 1); await wait();
   }
 
   /* ---------- camera ---------- */
