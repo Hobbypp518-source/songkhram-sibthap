@@ -223,3 +223,5 @@ button:focus-visible{outline:2px solid var(--c);outline-offset:2px}
 #hud.mob #nk{left:calc(10px + var(--sl));top:calc(90px + var(--st));bottom:auto;transform:none;height:38px;padding:0 13px;font-size:14px;z-index:0}.mob #goals{z-index:1}#hud.mob.side #nk{display:none}
 @media (orientation:portrait) and (max-width:760px){#hud.mob #nk{top:calc(130px + var(--st))}}
 #hud:not(.mob) #sel:not(.many) #cmd{grid-template-columns:none;grid-template-rows:repeat(2,46px);grid-auto-flow:column;grid-auto-columns:46px}#hud:not(.mob) #nk{bottom:calc(132px + var(--sb))}
+.slot .fix{grid-column:1/-1;order:9}#fix{border:2px solid var(--c);font-weight:600}
+@media (orientation:portrait) and (max-width:600px){#menu footer{flex-wrap:wrap}#menu footer #fix,#menu footer #cont{flex:1 1 100%;min-height:52px}}

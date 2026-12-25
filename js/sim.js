@@ -49,7 +49,7 @@ export class Sim {
     this.opt = Object.assign({ seed: 7, human: -1, mode: 'ffa', diff: 1, pop: 1, dom: 1, rich: 1, truce: 1 }, opt); this.trOn = 0; this.peace = 0; this.truceAt = this.opt.truce ? TRUCE_AT : 0;
     this.world = opt.world || new World(this.opt.seed).all();
     this.world.wall = new Uint8Array(N * N); this.wmap = new Map(); this.nav = new Nav(this.world); this.rng = new RNG(this.opt.seed * 31 + 5);
-    this.t = 0; this.tick = 0; this.units = []; this.blds = []; this.proj = []; this.late = []; this.ev = []; this.log = []; this.scans = []; this.over = null; this.dom = { f: -1, t: 0 }; this.hist = [];
+    this.t = 0; this.tick = 0; this.units = []; this.blds = []; this.proj = []; this.late = []; this.ev = []; this.log = []; this.scans = []; this.over = null; this.won = 0; this.dom = { f: -1, t: 0 }; this.hist = [];
     this.head = new Int32Array(HW * HW); this.next = new Int32Array(4096); this.bhead = new Int32Array(HW * HW); this.bnext = new Int32Array(2048); this.bdirty = true;
     this.Q1 = []; this.Q2 = []; this.Q3 = []; this.Q4 = []; this.pq = [];
     this.rel = new Uint8Array((NF + 1) * (NF + 1));                        // 0 war, 1 truce, 2 alliance
@@ -319,11 +319,17 @@ export class Sim {
   }
   pay(F, v) { v *= F.incK * F.boost; F.money += v; F.haul = (F.haul || 0) + v * .9; F.stat.earn += v; }
 
+  /** enemies still stand, so the war can go on after a victory by territory */
+  get more() { const h = this.opt.human; return h >= 0 && this.F[h].alive && this.F.some(F => F.i < NF && F.alive && !this.ally(h, F.i)); }
+  /** may this war be saved? not once it is lost or nobody is left to fight */
+  get canSave() { return !this.over || this.over.win && this.more; }
+  /** fight on after a victory by territory; that victory is not announced twice */
+  goOn() { if (!this.over || !this.over.win || !this.more) return false; this.over = null; this.won = 1; return true; }
   victory() {
     if (this.over) return; const h = this.opt.human, live = this.F.slice(0, NF).filter(F => F.alive);
     if (h >= 0 && !this.F[h].alive) { this.over = { win: false, why: 'กองบัญชาการของคุณถูกทำลาย', f: -1 }; return; }
     if (live.length && live.every(F => this.ally(live[0].i, F.i))) { this.over = { win: h < 0 || this.ally(h, live[0].i), why: 'กำจัดศัตรูทั้งหมด', f: live[0].i }; return; }
-    if (!this.opt.dom || this.trOn) return;
+    if (!this.opt.dom || this.trOn || this.won) return;
     // holding most of the continent for three minutes also wins
     let top = -1, tv = 0; for (const F of live) { let v = 0; for (const b of F.fr) v += this.F[b].sectV; if (v > tv) { tv = v; top = F.i; } }
     if (tv >= this.sectTot * .62) { if (this.dom.f < 0 || !this.ally(this.dom.f, top)) { this.dom = { f: top, t: 0 }; this.say(-1, 'dom', nation(top).n + ' ครองทวีปเกินครึ่ง ถ้าไม่มีใครหยุดได้ใน 3 นาทีจะชนะสงคราม', null, top); } this.dom.t++; if (this.dom.t >= 180) this.over = { win: h < 0 || this.ally(h, top), why: 'ครองพื้นที่เกิน 60% ของทวีปนาน 3 นาที', f: top }; }
