@@ -1,6 +1,6 @@
 // Keeps the whole game on the device and tells the player when that is complete.
 const b = document.getElementById('off'), show = (t, k = '') => { b.hidden = false; b.className = 'off ' + k; b.textContent = t; };
-if ('serviceWorker' in navigator && self === top && isSecureContext) (async () => {
+if ('serviceWorker' in navigator && self === top && isSecureContext && /(^|\.)github\.io$|^localhost$/.test(location.hostname)) (async () => {
   const S = navigator.serviceWorker; let reg, last = 0, state = '';
   const ask = m => { const w = reg && (reg.active || reg.waiting || reg.installing); if (w) w.postMessage(m); };
   S.addEventListener('message', e => { const d = e.data || {}; last = Date.now(); state = d.k;
