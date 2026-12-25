@@ -248,10 +248,13 @@ export const SECT = {
 };
 
 export const RANKS = ['', 'ทหารผ่านศึก', 'หน่วยกล้าตาย', 'ตำนานสนามรบ'];
+/* inc: income of the computer, think: pause between its decisions, hum: toughness of the player's troops.
+   men: population a computer nation can replace per minute, res: the reserve it starts with, cap: share of the population limit it may fill.
+   make: speed of the player's training, foot and car: extra pace of the player's marches away from fighting */
 export const DIFF = [
-  { n: 'พลทหาร', inc: .7, think: 2.2, hum: 1.4, d: 'ศัตรูช้าและลังเล ทหารเราทนขึ้น 40% เหมาะกับการหัดเล่น' },
-  { n: 'นายสิบ', inc: 1, think: 1.3, hum: 1.15, d: 'ศัตรูมีรายได้เท่าคุณ ทหารเราทนกว่า 15%' },
-  { n: 'ผู้พัน', inc: 1.25, think: .9, d: 'ศัตรูรวยกว่าและบุกเป็นระบบ' },
-  { n: 'จอมพล', inc: 1.6, think: .6, d: 'ศัตรูไม่ให้คุณหายใจ' },
+  { n: 'พลทหาร', inc: .7, think: 2.2, hum: 1.4, men: 13, res: 90, cap: .65, make: 1.5, foot: 1.5, car: 1.25, d: 'ศัตรูช้าและลังเล เติมกำลังได้ช้า ทหารเราทนขึ้น 40% ผลิตเร็วขึ้น 50% และเดินทัพไกลเร็วขึ้น เหมาะกับการหัดเล่น' },
+  { n: 'นายสิบ', inc: 1, think: 1.3, hum: 1.15, men: 20, res: 130, cap: .85, make: 1.2, foot: 1.3, car: 1.12, d: 'ศัตรูมีรายได้เท่าคุณ ทหารเราทนกว่า 15% ผลิตเร็วขึ้น 20% และเดินทัพไกลเร็วขึ้น' },
+  { n: 'ผู้พัน', inc: 1.25, think: .9, men: 36, res: 200, cap: 1, make: 1, foot: 1.1, car: 1, d: 'ศัตรูรวยกว่าและบุกเป็นระบบ' },
+  { n: 'จอมพล', inc: 1.6, think: .6, men: 1e6, res: 1e6, cap: 1, make: 1, foot: 1, car: 1, d: 'ศัตรูไม่ให้คุณหายใจ' },
 ];
 export const POPSIZE = [{ n: 'กะทัดรัด', k: .7 }, { n: 'กองทัพใหญ่', k: 1 }, { n: 'มหึมา', k: 1.5 }];

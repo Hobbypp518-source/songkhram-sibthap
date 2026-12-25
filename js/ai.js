@@ -19,10 +19,10 @@ export class AI {
   constructor(sim, F) {
     this.s = sim; this.F = F; this.i = F.i; this.p = { agg: 1, inf: 1, veh: 1, art: 1, air: 1, ship: 1, def: 1, ...F.D.ai }; this.D = DIFF[sim.opt.diff]; if (!F.human) F.boost = this.D.inc;
     const r = Math.random; this.tE = 1 + r() * 2; this.tM = 2 + r() * 2; this.tP = 30 + r() * 20; this.tD = 60 + r() * 60; this.G = []; this.pool = []; this.threat = null; this.sites = {}; this.no = {}; this.wave = 0; this.gid = 1; this.air = [];
-    this.temper = .85 + r() * .3;
+    this.temper = .85 + r() * .3; this.men = this.D.res; this.menT = 0;
   }
-  save() { return { w: this.wave }; }
-  load(d) { this.wave = d.w || 0; this.pool = []; this.G = []; }
+  save() { return { w: this.wave, r: Math.min(9999, Math.round(this.men)) }; }
+  load(d) { this.wave = d.w || 0; this.men = Math.min(this.D.res, d.r === undefined ? this.D.res * .4 : d.r); this.menT = this.s.t; this.pool = []; this.G = []; }
   on() { return !this.F.human || this.F.auto; }
   born(u) { if (this.on() && u.S.w.length) this.pool.push(u); }
   /** a general truce begins: armies go home */
@@ -60,11 +60,13 @@ export class AI {
     if (F.bn.lab && F.money > 2600) { const lab = F.blds.find(b => b.T === 'lab' && b.prog >= 1 && !b.res); if (lab) { const L = Object.keys(TECH).filter(t => !F.tech.has(t) && (TECH[t].tier || 2) <= F.tier); if (L.length) s.research(lab, L[Math.random() * L.length | 0]); } }
     // the army is bought one unit at a time, always from the branch that lags furthest behind the plan
     // keep the number of units playable, above all while everybody saves up in a truce
+    // a computer nation cannot turn hoarded money into a new army at once: recruits come at a steady rate
+    this.men = Math.min(this.D.res, this.men + (now - this.menT) * this.D.men / 60); this.menT = now; const lim = F.human ? F.popMax : F.popMax * this.D.cap;
     const full = s.units.length > 820 * s.opt.pop && F.pop > 45 || s.trOn && F.pop > F.popMax * .62;
     for (let k = 0; k < 6 && !full; k++) {
       let nx = this.next; if (nx && (now - nx.t > 40 || s.locked(F, F.S[nx.T], nx.T))) nx = null; if (!nx) nx = this.plan(I, now); this.next = nx; if (!nx) break;
-      const S = F.S[nx.T], c = s.price(F, nx.T); if (F.pop + S.pop > F.popMax) { this.next = null; break; } if (F.oil < S.oil) { this.dry = now + 25; this.next = null; continue; }
-      if (F.money - c < hold * (S.cat === 'inf' ? .5 : .8)) break; s.train(this.i, nx.T); this.next = null;
+      const S = F.S[nx.T], c = s.price(F, nx.T); if (F.pop + S.pop > lim) { this.next = null; break; } if (!F.human && this.men < S.pop) break; if (F.oil < S.oil) { this.dry = now + 25; this.next = null; continue; }
+      if (F.money - c < hold * (S.cat === 'inf' ? .5 : .8)) break; if (!s.train(this.i, nx.T) && !F.human) this.men -= S.pop; this.next = null;
     }
     // rich commanders open a forward base
     const m = s.units.find(u => u.f === this.i && u.T === 'mcv' && u.o.k === 'idle'); if (m) { let b = null, bs = 0; for (const t of s.sect) if (t.own === this.i && !t.s.isle) { const q = hyp(t.x - F.hq.x, t.z - F.hq.z); if (q > bs && q < 2200) { bs = q; b = t; } } if (b) { const q = s.spot(this.i, 'fob', b.x, b.z, 130, 0, true); if (q) s.order([m], 'deploy', q[0], q[1]); else s.order([m], 'deploy', b.x + 90, b.z); } else s.order([m], 'deploy', F.hq.x, F.hq.z + 90); }

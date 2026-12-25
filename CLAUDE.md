@@ -21,6 +21,7 @@
 - เงานุ่มตามระยะ (`SOFT`) มีเฉพาะ high/ultra; mid เปิดเงาซอกมุม 6 จุด และ `adapt` ปิดให้เองเมื่อช้ากว่า 44 fps; ทิศดวงอาทิตย์หมุนตามกล้องบ้านของผู้เล่น (`sunYaw`)
 - เซฟ: `autosave()` ใน main.js ทุก 30 วินาทีและตอนออกจากแอป; ช่อง `prev` เก็บสงครามก่อนหน้าไม่ให้ถูกทับ; ปุ่มเล่นต่อเปิดเซฟที่ `when` ใหม่สุด
 - ชนะด้วยการครองทวีปแล้วยังสู้ต่อและเซฟได้ (`sim.goOn` `sim.won` `sim.canSave`); `lostWar`/`onlyJapan` ใน main.js คือปุ่มกู้สงครามของผู้ใช้ที่ค้าง 1:13:42 ลบได้เมื่อผู้ใช้กู้เสร็จแล้ว
+- ความยากใน `DIFF`: `men` `res` `cap` จำกัดการเติมกำลังของ AI (เดิมกองเงินเป็นแสนแล้วเสกทัพกลับทันที), `make` `foot` `car` ช่วยผู้เล่นผลิตและเดินทัพ; ทหารผู้เล่นที่ว่างจะไปช่วยเพื่อนในระยะ 200 ม. (`sim.help`)
 - ห้ามเรียก `gfx.size()` หลังวาดภาพ ให้ตั้ง `gfx.dirty = true` ไม่งั้นจอดำแวบ (เคยทำให้ iPhone กะพริบ)
 - `style.css` มือถือใช้คลาส `mob` บน `#hud` แยกจากหน้าจอคอม
 
@@ -30,7 +31,7 @@
 
 - `tests/play.mjs` เมาส์ 18 ข้อ, `tests/touch.mjs` นิ้ว 12 ข้อ, `tests/arm.mjs l|p|d` เลือกเหล่าทัพ
 - `tests/offline.mjs` ตัดเน็ตแล้วเล่น เปิดเซิร์ฟเวอร์เอง ต้องปิด serve ก่อน
-- `tests/feat.mjs` โดม กำแพง ทหารช่าง พักรบ, `tests/prod.mjs` การผลิต, `tests/fair.mjs` ความสมดุล, `tests/war.mjs min=10 seed=7 every=5 q=1` สงคราม AI
+- `tests/feat.mjs` โดม กำแพง ทหารช่าง พักรบ, `tests/prod.mjs` การผลิต, `tests/fair.mjs` ความสมดุล (วัดแค่ 4 รอบ ดวงมีผลมาก อย่าสรุปจากรอบเดียว), `tests/war.mjs min=10 seed=7 every=5 q=1` สงคราม AI
 - ข้อที่ FAIL ได้โดยไม่ใช่บั๊ก เพราะกติกาเปลี่ยนไปแล้ว: feat: thunder (ขึ้นกับดวง), swarm, stops a nuke, ring built; prod: population limit holds, jets wait, save keeps production; arm d: infantry only, plus armour, ships only (ลำดับปุ่มเลื่อนเพราะเพิ่มปุ่มกองทัพทั้งหมด)
 - เพิ่ม `?dbg` ใน URL จะได้ `window.__g` (G เกม, H หน้าจอ, I การควบคุม) และ `?q=low|mid|high|ultra` เลือกคุณภาพภาพ
 

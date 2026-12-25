@@ -49,7 +49,7 @@ export class Sim {
     this.opt = Object.assign({ seed: 7, human: -1, mode: 'ffa', diff: 1, pop: 1, dom: 1, rich: 1, truce: 1 }, opt); this.trOn = 0; this.peace = 0; this.truceAt = this.opt.truce ? TRUCE_AT : 0;
     this.world = opt.world || new World(this.opt.seed).all();
     this.world.wall = new Uint8Array(N * N); this.wmap = new Map(); this.nav = new Nav(this.world); this.rng = new RNG(this.opt.seed * 31 + 5);
-    this.t = 0; this.tick = 0; this.units = []; this.blds = []; this.proj = []; this.late = []; this.ev = []; this.log = []; this.scans = []; this.over = null; this.won = 0; this.dom = { f: -1, t: 0 }; this.hist = [];
+    this.t = 0; this.tick = 0; this.units = []; this.blds = []; this.proj = []; this.late = []; this.ev = []; this.log = []; this.scans = []; this.over = null; this.won = 0; this.help = []; this.dom = { f: -1, t: 0 }; this.hist = [];
     this.head = new Int32Array(HW * HW); this.next = new Int32Array(4096); this.bhead = new Int32Array(HW * HW); this.bnext = new Int32Array(2048); this.bdirty = true;
     this.Q1 = []; this.Q2 = []; this.Q3 = []; this.Q4 = []; this.pq = [];
     this.rel = new Uint8Array((NF + 1) * (NF + 1));                        // 0 war, 1 truce, 2 alliance
@@ -73,7 +73,7 @@ export class Sim {
     const S = {}, B = {};
     for (const id in UNITS) {
       const u = UNITS[id], c = u.cat === 'sup' ? 'veh' : u.cat, s = { ...u };
-      s.hp = Math.round(u.hp * mul('hp', c)); s.spd = u.spd * mul('spd', c); s.sight = u.sight * sg; s.t = u.t * FAST * ((m.time && m.time[c]) || 1);
+      s.hp = Math.round(u.hp * mul('hp', c)); s.spd = u.spd * mul('spd', c); s.sight = u.sight * sg; s.t = u.t * FAST * ((m.time && m.time[c]) || 1) / (F.human ? DIFF[this.opt.diff].make : 1);
       s.cost = Math.round(u.cost * ((m.cost && m.cost[c]) || 1) * ((m.only && m.only[id]) || 1) / 10) * 10; s.name = F.D.names[id] || u.n;
       s.w = ((SWAP[F.D.id] && SWAP[F.D.id][id]) || u.w).map(k => gun(k, c)); s.acc = u.acc || 20; s.turn = u.turn || 6; s.pr = u.cat === 'sup' ? .7 : 1; s.g = c; S[id] = s;
     }
@@ -428,7 +428,7 @@ export class Sim {
     const L = us.slice().sort((p, q) => rank(p) - rank(q)), cols = Math.max(2, Math.min(10, Math.round(Math.sqrt(L.length * 2.1)))); let slow = 1e9; for (const u of L) if (u.S.mv < 3) slow = Math.min(slow, u.S.spd);
     L.forEach((u, i) => {
       const gap = u.S.mv === 2 ? 38 : 13.5, row = i / cols | 0, n = Math.min(cols, L.length - row * cols), col = (i % cols) - (n - 1) / 2, ox = col * gap, oz = -row * gap;
-      u.o = { k, x: clamp(x + ox * c + oz * s, 20, WS - 20), z: clamp(z - ox * s + oz * c, 20, WS - 20), gx: x, gz: z }; if (k === 'patrol') { u.o.x0 = u.x; u.o.z0 = u.z; } u.gs = k === 'amove' ? Math.max(slow * 1.12, u.S.spd * .7) : 0; if (u.garr) this.leave(u);
+      u.o = { k, x: clamp(x + ox * c + oz * s, 20, WS - 20), z: clamp(z - ox * s + oz * c, 20, WS - 20), gx: x, gz: z }; if (k === 'patrol') { u.o.x0 = u.x; u.o.z0 = u.z; } u.gs = k === 'amove' ? Math.max(slow * 1.12, u.S.spd * .7) : k === 'move' && us[0].f === this.opt.human ? Math.max(slow * 1.2, u.S.spd * .85) : 0; if (u.garr) this.leave(u);
       if (u.S.mv < 3) by[u.S.mv].push(u); else { this.wake(u); u.gx = u.o.x; u.gz = u.o.z; }
     });
     by.forEach((G, m) => {
@@ -484,6 +484,10 @@ export class Sim {
         if (main) { u.halt = 1; break; } u.halt = 0;
         const foe = u.foe;
         if (foe && !u.rt && S.w.length && S.cat !== 'sup' && u.T !== 'engi' && !(S.w[0].art)) { const lim = u.stance === 1 ? 26 : 75, d = hyp(foe.x - u.hx, foe.z - u.hz); if (d < u.rmax + lim && this.canHit(u, foe)) { if (u.ch !== foe || now > u.chT) { u.ch = foe; u.chT = now + 2.2; this.go(u, foe.x, foe.z); } break; } }
+        // comrades close by are under fire: idle troops of the player go and help, then return
+        if (u.f === this.opt.human && u.stance === 0 && u.T !== 'engi' && S.mv < 2 && S.w.length && S.cat !== 'sup' && !S.w[0].art) {
+          const h = this.help.find(h => now - h.t < 4 && !h.e.dead && hyp(h.x - u.hx, h.z - u.hz) < 200 && hyp(h.e.x - u.hx, h.e.z - u.hz) < 300 && this.canHit(u, h.e)); if (h) { if (u.ch !== h.e || now > u.chT) { u.ch = h.e; u.chT = now + 3; this.go(u, h.e.x, h.e.z); } break; }
+        }
         if (u.ch) { u.ch = null; if (hyp(u.x - u.hx, u.z - u.hz) > 14) this.go(u, u.hx, u.hz); }
         else if (now - u.hitT < 1 && u.hitBy && !u.hitBy.dead && u.stance === 0 && S.cat !== 'sup' && u.hitBy.S.mv < 3 && hyp(u.hitBy.x - u.hx, u.hitBy.z - u.hz) < u.rmax + 110 && this.canHit(u, u.hitBy)) { u.ch = u.hitBy; u.chT = now + 3; this.go(u, u.hitBy.x, u.hitBy.z); }
         break;
@@ -579,7 +583,7 @@ export class Sim {
     if (m === 1) { if (fl & F_ROAD) sp *= 1.3; else if (fl & F_WOOD) sp *= .5; } else if (m === 0) { if (fl & F_WOOD) sp *= .85; if (u.sup > .55) sp *= .4; if (u.o.k === 'retreat') sp *= 1.25; }
     if (u.hp < u.max * .3 && m) sp *= .72; if (u.tBlitz > now) sp *= 1.45;
     // far from any fighting everybody hurries; the pace drops again as soon as shots fall or a foe is near
-    if (want && !u.foe && now - u.hitT > 6 && now - u.fireT > 6 && (n0(u) > 60)) sp *= m === 0 ? 1.6 : m === 1 ? 1.4 : 1.25;
+    if (want && !u.foe && now - u.hitT > 6 && now - u.fireT > 6 && (n0(u) > 60)) sp *= (m === 0 ? 1.6 : m === 1 ? 1.4 : 1.25) * (u.f !== this.opt.human ? 1 : m === 0 ? DIFF[this.opt.diff].foot : DIFF[this.opt.diff].car);
     let fx = 0, fz = 0;
     if (m === 0) {                                                                                       // squads turn on the spot
       const v = want ? sp : 0; u.v = toward(u.v, v, 22 * dt); if (want) { u.yaw = turnTo(u.yaw, Math.atan2(tx, tz), 7 * dt); fx = tx / d * u.v; fz = tz / d * u.v; } else if (u.tg && !u.tg.spot) u.yaw = turnTo(u.yaw, Math.atan2(u.tg.x - u.x, u.tg.z - u.z), 5 * dt);
@@ -677,7 +681,7 @@ export class Sim {
     if (e.dead) return; const S = e.S, now = this.t; let k = dt ? DM[dt][e.st === 'park' ? 'light' : S.arm] : 1; if (!k) return;
     if (S.arm === 'heavy' && sx !== undefined && dt !== 'he') { const a = Math.abs(angd(e.yaw, Math.atan2(sx - e.x, sz - e.z))); k *= a < .9 ? .85 : a < 2.2 ? 1.12 : 1.55; }
     if (S.cat === 'inf') { if (e.garr) { const b = e.garr; if (b.isB) this.hurt(b, v * .7, dt, src, sx, sz, f); else this.hurtCiv(b, v * k * .8, src); if (e.dead) return; k *= .34; } else { if (e.wood) k *= .68; if (e.dig) k *= 1 - .32 * e.dig; if (e.sup > .55) k *= .82; } }
-    if (e.f === this.opt.human && f !== e.f) k /= DIFF[this.opt.diff].hum || 1; if (e.tAegis > now) k *= .25; if (e.rank) k *= 1 - e.rank * .05; v *= k; e.hp -= v; const was = e.hitT; e.hitT = now; if (src && src !== e) { e.hitBy = src; if (src.xp !== undefined) this.gain(src, v / e.max * S.cost * .5); }
+    if (e.f === this.opt.human && f !== e.f) k /= DIFF[this.opt.diff].hum || 1; if (e.tAegis > now) k *= .25; if (e.rank) k *= 1 - e.rank * .05; v *= k; e.hp -= v; const was = e.hitT; e.hitT = now; if (e.f === this.opt.human && src && src !== e && !src.isB && src.S.mv < 3 && f !== e.f && now - was > 1) { this.help.unshift({ x: e.x, z: e.z, t: now, e: src }); if (this.help.length > 8) this.help.length = 8; } if (src && src !== e) { e.hitBy = src; if (src.xp !== undefined) this.gain(src, v / e.max * S.cost * .5); }
     if (f >= 0 && f < NF && e.f < NF) { if (this.hos(e.f, f)) { this.angry(e.f, f, v / 900); const F = this.F[e.f]; if (F.ai && (e.isB || S.cat === 'sup')) F.ai.alarm(e, f); if (e.f === this.opt.human && now - was > 12 && (e.isB || S.cat === 'sup')) this.warn(e, f); } }
     if (e.hp <= 0) this.kill(e, src, f);
   }
